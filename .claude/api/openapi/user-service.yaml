@@ -1,0 +1,918 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial User Service API
+  description: |
+    Manages user authentication, profiles, and identity across all OmniSocial platform modes.
+    Supports unified identity with mode switching between personal, professional, and creator profiles.
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/user/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/user/v1
+    description: Staging
+
+paths:
+  /auth/register:
+    post:
+      summary: Register new user account
+      description: Create a new user account with email verification
+      operationId: registerUser
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRegistrationResponse'
+        '409':
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      summary: Authenticate user
+      description: Login with email/username and password
+      operationId: loginUser
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/refresh:
+    post:
+      summary: Refresh access token
+      description: Generate new access token using refresh token
+      operationId: refreshToken
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401':
+          description: Invalid refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      summary: Logout user
+      description: Invalidate all user tokens
+      operationId: logoutUser
+      tags:
+        - Authentication
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Logout successful
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /profiles/me:
+    get:
+      summary: Get current user profile
+      description: Retrieve authenticated user's profile information
+      operationId: getCurrentProfile
+      tags:
+        - Profile Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mode
+          in: query
+          description: Profile mode to retrieve
+          schema:
+            $ref: '#/components/schemas/ProfileMode'
+          required: false
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update current user profile
+      description: Update authenticated user's profile information
+      operationId: updateCurrentProfile
+      tags:
+        - Profile Management
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /profiles/{userId}:
+    get:
+      summary: Get user profile by ID
+      description: Retrieve public profile information for specified user
+      operationId: getProfileById
+      tags:
+        - Profile Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: mode
+          in: query
+          description: Profile mode to retrieve
+          schema:
+            $ref: '#/components/schemas/ProfileMode'
+          required: false
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicUserProfile'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /profiles/search:
+    get:
+      summary: Search user profiles
+      description: Search for users by username, display name, or skills
+      operationId: searchProfiles
+      tags:
+        - Profile Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+        - name: mode
+          in: query
+          description: Profile mode to search in
+          schema:
+            $ref: '#/components/schemas/ProfileMode'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSearchResponse'
+
+  /profiles/me/modes/{mode}:
+    post:
+      summary: Switch profile mode
+      description: Switch between personal, professional, and creator modes
+      operationId: switchProfileMode
+      tags:
+        - Profile Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mode
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ProfileMode'
+      responses:
+        '200':
+          description: Mode switched successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeSwitch'
+        '400':
+          description: Invalid mode or mode not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /settings/privacy:
+    get:
+      summary: Get privacy settings
+      description: Retrieve user's privacy and visibility settings
+      operationId: getPrivacySettings
+      tags:
+        - Settings
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Privacy settings retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacySettings'
+
+    put:
+      summary: Update privacy settings
+      description: Update user's privacy and visibility settings
+      operationId: updatePrivacySettings
+      tags:
+        - Settings
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrivacySettingsUpdate'
+      responses:
+        '200':
+          description: Privacy settings updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacySettings'
+
+  /settings/notifications:
+    get:
+      summary: Get notification preferences
+      description: Retrieve user's notification settings
+      operationId: getNotificationSettings
+      tags:
+        - Settings
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Notification settings retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSettings'
+
+    put:
+      summary: Update notification preferences
+      description: Update user's notification settings
+      operationId: updateNotificationSettings
+      tags:
+        - Settings
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationSettingsUpdate'
+      responses:
+        '200':
+          description: Notification settings updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSettings'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ProfileMode:
+      type: string
+      enum: [personal, professional, creator]
+      description: Profile mode determining available features and visibility
+
+    UserRegistration:
+      type: object
+      required:
+        - email
+        - username
+        - password
+        - displayName
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          pattern: '^[a-zA-Z0-9_]{3,30}$'
+        password:
+          type: string
+          minLength: 8
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        birthDate:
+          type: string
+          format: date
+        acceptTerms:
+          type: boolean
+          enum: [true]
+        marketingConsent:
+          type: boolean
+          default: false
+
+    UserRegistrationResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        emailVerificationRequired:
+          type: boolean
+        message:
+          type: string
+
+    LoginRequest:
+      type: object
+      required:
+        - identifier
+        - password
+      properties:
+        identifier:
+          type: string
+          description: Email or username
+        password:
+          type: string
+        rememberMe:
+          type: boolean
+          default: false
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+
+    AuthTokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: Access token expiry in seconds
+        user:
+          $ref: '#/components/schemas/UserProfile'
+
+    UserProfile:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        bio:
+          type: string
+          maxLength: 500
+        avatar:
+          $ref: '#/components/schemas/MediaFile'
+        coverImage:
+          $ref: '#/components/schemas/MediaFile'
+        location:
+          type: string
+        website:
+          type: string
+          format: uri
+        birthDate:
+          type: string
+          format: date
+        joinDate:
+          type: string
+          format: date-time
+        isVerified:
+          type: boolean
+        activeMode:
+          $ref: '#/components/schemas/ProfileMode'
+        personalProfile:
+          $ref: '#/components/schemas/PersonalProfile'
+        professionalProfile:
+          $ref: '#/components/schemas/ProfessionalProfile'
+        creatorProfile:
+          $ref: '#/components/schemas/CreatorProfile'
+        stats:
+          $ref: '#/components/schemas/ProfileStats'
+
+    PublicUserProfile:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        bio:
+          type: string
+        avatar:
+          $ref: '#/components/schemas/MediaFile'
+        coverImage:
+          $ref: '#/components/schemas/MediaFile'
+        location:
+          type: string
+        website:
+          type: string
+          format: uri
+        joinDate:
+          type: string
+          format: date-time
+        isVerified:
+          type: boolean
+        activeMode:
+          $ref: '#/components/schemas/ProfileMode'
+        publicStats:
+          $ref: '#/components/schemas/PublicProfileStats'
+
+    PersonalProfile:
+      type: object
+      properties:
+        interests:
+          type: array
+          items:
+            type: string
+        relationshipStatus:
+          type: string
+          enum: [single, in_relationship, married, complicated, not_specified]
+        hometown:
+          type: string
+        currentCity:
+          type: string
+
+    ProfessionalProfile:
+      type: object
+      properties:
+        currentPosition:
+          type: string
+        company:
+          type: string
+        industry:
+          type: string
+        experience:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkExperience'
+        education:
+          type: array
+          items:
+            $ref: '#/components/schemas/Education'
+        skills:
+          type: array
+          items:
+            type: string
+        certifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Certification'
+        openToWork:
+          type: boolean
+        networkVisibility:
+          type: string
+          enum: [public, connections, private]
+
+    CreatorProfile:
+      type: object
+      properties:
+        contentCategories:
+          type: array
+          items:
+            type: string
+        monetizationEnabled:
+          type: boolean
+        subscriptionTiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubscriptionTier'
+        socialLinks:
+          type: object
+          additionalProperties:
+            type: string
+            format: uri
+        creatorStats:
+          $ref: '#/components/schemas/CreatorStats'
+
+    WorkExperience:
+      type: object
+      properties:
+        company:
+          type: string
+        position:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        current:
+          type: boolean
+        description:
+          type: string
+        location:
+          type: string
+
+    Education:
+      type: object
+      properties:
+        institution:
+          type: string
+        degree:
+          type: string
+        fieldOfStudy:
+          type: string
+        startYear:
+          type: integer
+        endYear:
+          type: integer
+        grade:
+          type: string
+
+    Certification:
+      type: object
+      properties:
+        name:
+          type: string
+        issuer:
+          type: string
+        issueDate:
+          type: string
+          format: date
+        expiryDate:
+          type: string
+          format: date
+        credentialId:
+          type: string
+        credentialUrl:
+          type: string
+          format: uri
+
+    SubscriptionTier:
+      type: object
+      properties:
+        tierId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        benefits:
+          type: array
+          items:
+            type: string
+
+    ProfileStats:
+      type: object
+      properties:
+        postsCount:
+          type: integer
+        followersCount:
+          type: integer
+        followingCount:
+          type: integer
+        connectionsCount:
+          type: integer
+        videosCount:
+          type: integer
+        likesReceived:
+          type: integer
+
+    PublicProfileStats:
+      type: object
+      properties:
+        postsCount:
+          type: integer
+        followersCount:
+          type: integer
+        videosCount:
+          type: integer
+
+    CreatorStats:
+      type: object
+      properties:
+        totalViews:
+          type: integer
+        monthlyViews:
+          type: integer
+        subscribersCount:
+          type: integer
+        totalRevenue:
+          type: number
+          format: decimal
+        averageEngagement:
+          type: number
+          format: float
+
+    MediaFile:
+      type: object
+      properties:
+        fileId:
+          type: string
+        url:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+        mimeType:
+          type: string
+        size:
+          type: integer
+        dimensions:
+          type: object
+          properties:
+            width:
+              type: integer
+            height:
+              type: integer
+
+    ProfileUpdateRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          maxLength: 100
+        bio:
+          type: string
+          maxLength: 500
+        location:
+          type: string
+        website:
+          type: string
+          format: uri
+        personalProfile:
+          $ref: '#/components/schemas/PersonalProfile'
+        professionalProfile:
+          $ref: '#/components/schemas/ProfessionalProfile'
+        creatorProfile:
+          $ref: '#/components/schemas/CreatorProfile'
+
+    ModeSwitch:
+      type: object
+      properties:
+        previousMode:
+          $ref: '#/components/schemas/ProfileMode'
+        newMode:
+          $ref: '#/components/schemas/ProfileMode'
+        switchedAt:
+          type: string
+          format: date-time
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+
+    ProfileSearchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicUserProfile'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    PrivacySettings:
+      type: object
+      properties:
+        profileVisibility:
+          type: string
+          enum: [public, friends_only, connections_only, private]
+        searchability:
+          type: boolean
+        showEmail:
+          type: boolean
+        showPhone:
+          type: boolean
+        showBirthDate:
+          type: boolean
+        allowMessages:
+          type: string
+          enum: [everyone, friends_only, connections_only, nobody]
+        allowTags:
+          type: string
+          enum: [everyone, friends_only, connections_only, nobody]
+        dataProcessing:
+          type: boolean
+        analyticsOptOut:
+          type: boolean
+
+    PrivacySettingsUpdate:
+      type: object
+      properties:
+        profileVisibility:
+          type: string
+          enum: [public, friends_only, connections_only, private]
+        searchability:
+          type: boolean
+        showEmail:
+          type: boolean
+        showPhone:
+          type: boolean
+        showBirthDate:
+          type: boolean
+        allowMessages:
+          type: string
+          enum: [everyone, friends_only, connections_only, nobody]
+        allowTags:
+          type: string
+          enum: [everyone, friends_only, connections_only, nobody]
+
+    NotificationSettings:
+      type: object
+      properties:
+        pushNotifications:
+          type: boolean
+        emailNotifications:
+          type: boolean
+        smsNotifications:
+          type: boolean
+        preferences:
+          type: object
+          properties:
+            likes:
+              type: boolean
+            comments:
+              type: boolean
+            mentions:
+              type: boolean
+            follows:
+              type: boolean
+            messages:
+              type: boolean
+            groupActivity:
+              type: boolean
+            liveStreams:
+              type: boolean
+            jobUpdates:
+              type: boolean
+            networkActivity:
+              type: boolean
+
+    NotificationSettingsUpdate:
+      type: object
+      properties:
+        pushNotifications:
+          type: boolean
+        emailNotifications:
+          type: boolean
+        smsNotifications:
+          type: boolean
+        preferences:
+          type: object
+          properties:
+            likes:
+              type: boolean
+            comments:
+              type: boolean
+            mentions:
+              type: boolean
+            follows:
+              type: boolean
+            messages:
+              type: boolean
+            groupActivity:
+              type: boolean
+            liveStreams:
+              type: boolean
+            jobUpdates:
+              type: boolean
+            networkActivity:
+              type: boolean
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

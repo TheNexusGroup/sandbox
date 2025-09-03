@@ -1,0 +1,1158 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Media Service API
+  description: |
+    Handles all media operations for the OmniSocial platform including:
+    - File uploads and storage
+    - Image processing and optimization
+    - Video transcoding and streaming
+    - Audio processing
+    - Live streaming infrastructure
+    - CDN management and delivery
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/media/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/media/v1
+    description: Staging
+
+paths:
+  /upload/signed-url:
+    post:
+      summary: Get signed upload URL
+      description: Generate a pre-signed URL for direct file upload to cloud storage
+      operationId: getSignedUploadUrl
+      tags:
+        - Upload
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignedUrlRequest'
+      responses:
+        '200':
+          description: Signed URL generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedUrlResponse'
+        '400':
+          description: Invalid file parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /upload/multipart:
+    post:
+      summary: Upload file directly
+      description: Upload file directly to the media service
+      operationId: uploadFile
+      tags:
+        - Upload
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - type
+              properties:
+                file:
+                  type: string
+                  format: binary
+                type:
+                  $ref: '#/components/schemas/MediaType'
+                title:
+                  type: string
+                description:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+                visibility:
+                  $ref: '#/components/schemas/MediaVisibility'
+                  default: private
+      responses:
+        '201':
+          description: File uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFile'
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /upload/complete:
+    post:
+      summary: Complete upload process
+      description: Complete the upload process and trigger processing
+      operationId: completeUpload
+      tags:
+        - Upload
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteUploadRequest'
+      responses:
+        '200':
+          description: Upload completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFile'
+
+  /files/{mediaId}:
+    get:
+      summary: Get media file information
+      description: Retrieve metadata and URLs for a media file
+      operationId: getMediaFile
+      tags:
+        - Files
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Media file retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFile'
+        '404':
+          description: Media file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update media file metadata
+      description: Update metadata for an existing media file
+      operationId: updateMediaFile
+      tags:
+        - Files
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMediaRequest'
+      responses:
+        '200':
+          description: Media file updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFile'
+
+    delete:
+      summary: Delete media file
+      description: Delete a media file and all its variants
+      operationId: deleteMediaFile
+      tags:
+        - Files
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Media file deleted successfully
+        '404':
+          description: Media file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /files/{mediaId}/variants:
+    get:
+      summary: Get media file variants
+      description: Get all processed variants of a media file
+      operationId: getMediaVariants
+      tags:
+        - Files
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Media variants retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaVariantsResponse'
+
+  /images/{mediaId}/transform:
+    get:
+      summary: Get transformed image
+      description: Get a transformed version of an image with specified parameters
+      operationId: getTransformedImage
+      tags:
+        - Image Processing
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: width
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 4096
+        - name: height
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 4096
+        - name: quality
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 80
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [jpg, png, webp, avif]
+        - name: crop
+          in: query
+          schema:
+            type: string
+            enum: [fit, fill, crop, pad]
+            default: fit
+        - name: blur
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Transformed image
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '302':
+          description: Redirect to cached transformed image
+        '404':
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /videos/{mediaId}/transcode:
+    post:
+      summary: Start video transcoding
+      description: Start transcoding a video to multiple formats and qualities
+      operationId: startVideoTranscoding
+      tags:
+        - Video Processing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranscodingRequest'
+      responses:
+        '202':
+          description: Transcoding started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscodingJob'
+
+  /videos/{mediaId}/transcode/status:
+    get:
+      summary: Get transcoding status
+      description: Get the current status of video transcoding
+      operationId: getTranscodingStatus
+      tags:
+        - Video Processing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Transcoding status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscodingStatus'
+
+  /videos/{mediaId}/thumbnails:
+    post:
+      summary: Generate video thumbnails
+      description: Generate thumbnail images from video at specified timestamps
+      operationId: generateVideoThumbnails
+      tags:
+        - Video Processing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThumbnailRequest'
+      responses:
+        '201':
+          description: Thumbnails generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThumbnailResponse'
+
+  /livestream/channels:
+    get:
+      summary: Get user's livestream channels
+      description: Retrieve livestream channels for the authenticated user
+      operationId: getLivestreamChannels
+      tags:
+        - Live Streaming
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Channels retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestreamChannelsResponse'
+
+    post:
+      summary: Create livestream channel
+      description: Create a new livestream channel
+      operationId: createLivestreamChannel
+      tags:
+        - Live Streaming
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChannelRequest'
+      responses:
+        '201':
+          description: Channel created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestreamChannel'
+
+  /livestream/channels/{channelId}:
+    get:
+      summary: Get livestream channel
+      description: Get details of a specific livestream channel
+      operationId: getLivestreamChannel
+      tags:
+        - Live Streaming
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Channel retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestreamChannel'
+
+    put:
+      summary: Update livestream channel
+      description: Update livestream channel settings
+      operationId: updateLivestreamChannel
+      tags:
+        - Live Streaming
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChannelRequest'
+      responses:
+        '200':
+          description: Channel updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestreamChannel'
+
+  /livestream/channels/{channelId}/stream:
+    post:
+      summary: Start livestream
+      description: Start broadcasting on a livestream channel
+      operationId: startLivestream
+      tags:
+        - Live Streaming
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartStreamRequest'
+      responses:
+        '200':
+          description: Stream started successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivestreamSession'
+
+    delete:
+      summary: Stop livestream
+      description: Stop broadcasting on a livestream channel
+      operationId: stopLivestream
+      tags:
+        - Live Streaming
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Stream stopped successfully
+
+  /livestream/channels/{channelId}/viewers:
+    get:
+      summary: Get livestream viewers
+      description: Get current viewers of a livestream
+      operationId: getLivestreamViewers
+      tags:
+        - Live Streaming
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Viewers retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewersResponse'
+
+  /analytics/media/{mediaId}/stats:
+    get:
+      summary: Get media analytics
+      description: Get detailed analytics for a media file
+      operationId: getMediaAnalytics
+      tags:
+        - Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          description: Analytics period
+          schema:
+            type: string
+            enum: [day, week, month, year]
+            default: week
+      responses:
+        '200':
+          description: Analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAnalytics'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    MediaType:
+      type: string
+      enum: [image, video, audio, document]
+      description: Type of media file
+
+    MediaVisibility:
+      type: string
+      enum: [private, public, unlisted]
+      description: Visibility level of media file
+
+    ProcessingStatus:
+      type: string
+      enum: [pending, processing, completed, failed]
+      description: Status of media processing
+
+    SignedUrlRequest:
+      type: object
+      required:
+        - filename
+        - contentType
+        - size
+        - mediaType
+      properties:
+        filename:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+          minimum: 1
+          maximum: 10737418240  # 10GB
+        mediaType:
+          $ref: '#/components/schemas/MediaType'
+        checksumMd5:
+          type: string
+
+    SignedUrlResponse:
+      type: object
+      properties:
+        uploadUrl:
+          type: string
+          format: uri
+        mediaId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        fields:
+          type: object
+          description: Additional form fields required for upload
+
+    CompleteUploadRequest:
+      type: object
+      required:
+        - mediaId
+        - etag
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        etag:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/MediaVisibility'
+
+    MediaFile:
+      type: object
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        mediaType:
+          $ref: '#/components/schemas/MediaType'
+        mimeType:
+          type: string
+        size:
+          type: integer
+        visibility:
+          $ref: '#/components/schemas/MediaVisibility'
+        tags:
+          type: array
+          items:
+            type: string
+        originalUrl:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+        processingStatus:
+          $ref: '#/components/schemas/ProcessingStatus'
+        metadata:
+          type: object
+          properties:
+            width:
+              type: integer
+            height:
+              type: integer
+            duration:
+              type: number
+              format: float
+            bitrate:
+              type: integer
+            codec:
+              type: string
+            frameRate:
+              type: number
+              format: float
+            colorSpace:
+              type: string
+            hasAudio:
+              type: boolean
+            exif:
+              type: object
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        processedAt:
+          type: string
+          format: date-time
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaVariant'
+
+    MediaVariant:
+      type: object
+      properties:
+        variantId:
+          type: string
+        type:
+          type: string
+          enum: [thumbnail, preview, optimized, transcoded]
+        url:
+          type: string
+          format: uri
+        format:
+          type: string
+        quality:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+        size:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    UpdateMediaRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/MediaVisibility'
+
+    MediaVariantsResponse:
+      type: object
+      properties:
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaVariant'
+        totalCount:
+          type: integer
+
+    TranscodingRequest:
+      type: object
+      properties:
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/TranscodingProfile'
+        generateThumbnails:
+          type: boolean
+          default: true
+        extractAudio:
+          type: boolean
+          default: false
+
+    TranscodingProfile:
+      type: object
+      properties:
+        name:
+          type: string
+          enum: ['240p', '360p', '480p', '720p', '1080p', '4k']
+        width:
+          type: integer
+        height:
+          type: integer
+        bitrate:
+          type: integer
+        codec:
+          type: string
+          enum: [h264, h265, vp9, av1]
+        format:
+          type: string
+          enum: [mp4, webm, hls]
+
+    TranscodingJob:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        mediaId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ProcessingStatus'
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        estimatedCompletion:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    TranscodingStatus:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ProcessingStatus'
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        completedProfiles:
+          type: array
+          items:
+            type: string
+        failedProfiles:
+          type: array
+          items:
+            type: string
+        error:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    ThumbnailRequest:
+      type: object
+      properties:
+        timestamps:
+          type: array
+          items:
+            type: number
+            format: float
+          description: Timestamps in seconds to generate thumbnails
+        count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: Number of thumbnails to generate if timestamps not specified
+        width:
+          type: integer
+          default: 320
+        height:
+          type: integer
+          default: 180
+
+    ThumbnailResponse:
+      type: object
+      properties:
+        thumbnails:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: number
+                format: float
+              url:
+                type: string
+                format: uri
+              width:
+                type: integer
+              height:
+                type: integer
+
+    LivestreamChannel:
+      type: object
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        isActive:
+          type: boolean
+        isLive:
+          type: boolean
+        streamKey:
+          type: string
+        ingestUrl:
+          type: string
+          format: uri
+        playbackUrl:
+          type: string
+          format: uri
+        settings:
+          type: object
+          properties:
+            maxBitrate:
+              type: integer
+            resolution:
+              type: string
+            frameRate:
+              type: integer
+            allowRecording:
+              type: boolean
+            allowRewinds:
+              type: boolean
+            chatEnabled:
+              type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        lastLiveAt:
+          type: string
+          format: date-time
+
+    CreateChannelRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        settings:
+          type: object
+          properties:
+            maxBitrate:
+              type: integer
+              default: 4000
+            resolution:
+              type: string
+              enum: ['720p', '1080p']
+              default: '720p'
+            frameRate:
+              type: integer
+              enum: [24, 30, 60]
+              default: 30
+            allowRecording:
+              type: boolean
+              default: true
+            allowRewinds:
+              type: boolean
+              default: false
+            chatEnabled:
+              type: boolean
+              default: true
+
+    UpdateChannelRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        settings:
+          type: object
+          properties:
+            maxBitrate:
+              type: integer
+            resolution:
+              type: string
+              enum: ['720p', '1080p']
+            frameRate:
+              type: integer
+              enum: [24, 30, 60]
+            allowRecording:
+              type: boolean
+            allowRewinds:
+              type: boolean
+            chatEnabled:
+              type: boolean
+
+    LivestreamChannelsResponse:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/LivestreamChannel'
+        totalCount:
+          type: integer
+
+    StartStreamRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        tags:
+          type: array
+          items:
+            type: string
+        scheduledStartTime:
+          type: string
+          format: date-time
+
+    LivestreamSession:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        currentViewers:
+          type: integer
+        peakViewers:
+          type: integer
+        totalViews:
+          type: integer
+        duration:
+          type: integer
+          description: Duration in seconds
+        isLive:
+          type: boolean
+
+    ViewersResponse:
+      type: object
+      properties:
+        currentViewers:
+          type: integer
+        peakViewers:
+          type: integer
+        viewers:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+                format: uuid
+              username:
+                type: string
+              joinedAt:
+                type: string
+                format: date-time
+
+    MediaAnalytics:
+      type: object
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        period:
+          type: string
+        metrics:
+          type: object
+          properties:
+            views:
+              type: integer
+            uniqueViews:
+              type: integer
+            downloads:
+              type: integer
+            shares:
+              type: integer
+            averageViewDuration:
+              type: number
+              format: float
+            completionRate:
+              type: number
+              format: float
+            engagement:
+              type: number
+              format: float
+        demographics:
+          type: object
+          properties:
+            countries:
+              type: object
+              additionalProperties:
+                type: integer
+            devices:
+              type: object
+              additionalProperties:
+                type: integer
+            referrers:
+              type: object
+              additionalProperties:
+                type: integer
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              views:
+                type: integer
+              engagement:
+                type: number
+                format: float
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

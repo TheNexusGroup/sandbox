@@ -1,0 +1,1152 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Feed Service API
+  description: |
+    Manages algorithmic content delivery and personalized feeds including:
+    - Main timeline feeds (Facebook/Twitter style)
+    - Discover/explore feeds (TikTok/Instagram style) 
+    - Trending content aggregation
+    - Professional network updates (LinkedIn style)
+    - Personalized recommendations
+    - Content ranking and filtering
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/feed/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/feed/v1
+    description: Staging
+
+paths:
+  /home:
+    get:
+      summary: Get home feed
+      description: Retrieve personalized home timeline feed
+      operationId: getHomeFeed
+      tags:
+        - Feed
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          description: Pagination cursor from previous response
+          schema:
+            type: string
+        - name: refresh
+          in: query
+          description: Force refresh of feed content
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Home feed retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedResponse'
+
+  /discover:
+    get:
+      summary: Get discover feed
+      description: Retrieve algorithmic discover/explore feed
+      operationId: getDiscoverFeed
+      tags:
+        - Feed
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          description: Content category filter
+          schema:
+            type: string
+            enum: [all, videos, images, articles, trending]
+            default: all
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          description: Pagination cursor from previous response
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Discover feed retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedResponse'
+
+  /professional:
+    get:
+      summary: Get professional feed
+      description: Retrieve professional network updates and industry content
+      operationId: getProfessionalFeed
+      tags:
+        - Feed
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: industry
+          in: query
+          description: Filter by industry
+          schema:
+            type: string
+        - name: company_size
+          in: query
+          description: Filter by company size
+          schema:
+            type: string
+            enum: [startup, small, medium, large, enterprise]
+        - name: content_type
+          in: query
+          description: Filter by professional content type
+          schema:
+            type: string
+            enum: [articles, job_updates, company_news, industry_insights]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Professional feed retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedResponse'
+
+  /trending:
+    get:
+      summary: Get trending content
+      description: Retrieve currently trending content across the platform
+      operationId: getTrendingContent
+      tags:
+        - Trending
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: timeframe
+          in: query
+          description: Trending timeframe
+          schema:
+            type: string
+            enum: [hour, day, week, month]
+            default: day
+        - name: content_type
+          in: query
+          description: Filter by content type
+          schema:
+            type: string
+            enum: [posts, videos, hashtags, topics, users]
+        - name: location
+          in: query
+          description: Geographic filter
+          schema:
+            type: string
+        - name: language
+          in: query
+          description: Language filter
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Trending content retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendingResponse'
+
+  /hashtag/{hashtag}:
+    get:
+      summary: Get hashtag feed
+      description: Retrieve feed for a specific hashtag
+      operationId: getHashtagFeed
+      tags:
+        - Feed
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: hashtag
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum: [recent, popular, trending]
+            default: recent
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Hashtag feed retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedResponse'
+
+  /user/{userId}:
+    get:
+      summary: Get user feed
+      description: Retrieve public feed for a specific user
+      operationId: getUserFeed
+      tags:
+        - Feed
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: content_type
+          in: query
+          description: Filter by content type
+          schema:
+            type: string
+            enum: [posts, videos, articles, all]
+            default: all
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User feed retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedResponse'
+
+  /recommendations:
+    get:
+      summary: Get content recommendations
+      description: Retrieve personalized content recommendations
+      operationId: getRecommendations
+      tags:
+        - Recommendations
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          description: Type of recommendations
+          schema:
+            type: string
+            enum: [content, users, communities, topics]
+            default: content
+        - name: reason
+          in: query
+          description: Recommendation reasoning
+          schema:
+            type: string
+            enum: [based_on_interests, similar_users, trending, location_based]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Recommendations retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationsResponse'
+
+  /preferences:
+    get:
+      summary: Get feed preferences
+      description: Retrieve user's feed customization preferences
+      operationId: getFeedPreferences
+      tags:
+        - Preferences
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Feed preferences retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedPreferences'
+
+    put:
+      summary: Update feed preferences
+      description: Update user's feed customization preferences
+      operationId: updateFeedPreferences
+      tags:
+        - Preferences
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFeedPreferencesRequest'
+      responses:
+        '200':
+          description: Feed preferences updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedPreferences'
+
+  /feedback:
+    post:
+      summary: Provide feed feedback
+      description: User feedback to improve feed algorithms
+      operationId: provideFeedFeedback
+      tags:
+        - Feedback
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedFeedbackRequest'
+      responses:
+        '201':
+          description: Feedback recorded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedFeedbackResponse'
+
+  /topics:
+    get:
+      summary: Get trending topics
+      description: Retrieve trending topics and hashtags
+      operationId: getTrendingTopics
+      tags:
+        - Topics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          description: Topic category
+          schema:
+            type: string
+            enum: [news, entertainment, sports, technology, business, lifestyle]
+        - name: location
+          in: query
+          description: Geographic filter
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Topics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicsResponse'
+
+  /topics/{topicId}/follow:
+    post:
+      summary: Follow topic
+      description: Follow a topic to see related content in feed
+      operationId: followTopic
+      tags:
+        - Topics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: topicId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Topic followed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicFollowResponse'
+
+    delete:
+      summary: Unfollow topic
+      description: Unfollow a topic to reduce related content in feed
+      operationId: unfollowTopic
+      tags:
+        - Topics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: topicId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Topic unfollowed successfully
+
+  /analytics:
+    get:
+      summary: Get feed analytics
+      description: Get analytics for content creators about feed performance
+      operationId: getFeedAnalytics
+      tags:
+        - Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          description: Analytics period
+          schema:
+            type: string
+            enum: [day, week, month, quarter]
+            default: week
+        - name: content_id
+          in: query
+          description: Specific content ID for detailed analytics
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedAnalytics'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    FeedItem:
+      type: object
+      discriminator:
+        propertyName: type
+        mapping:
+          post: '#/components/schemas/PostFeedItem'
+          video: '#/components/schemas/VideoFeedItem'
+          story: '#/components/schemas/StoryFeedItem'
+          ad: '#/components/schemas/AdFeedItem'
+          suggestion: '#/components/schemas/SuggestionFeedItem'
+      properties:
+        type:
+          type: string
+          enum: [post, video, story, ad, suggestion]
+        id:
+          type: string
+          format: uuid
+        rank:
+          type: number
+          format: float
+          description: Algorithm ranking score
+        reason:
+          type: string
+          description: Why this item was included in the feed
+        insertedAt:
+          type: string
+          format: date-time
+
+    PostFeedItem:
+      allOf:
+        - $ref: '#/components/schemas/FeedItem'
+        - type: object
+          properties:
+            post:
+              $ref: '#/components/schemas/PostSummary'
+
+    VideoFeedItem:
+      allOf:
+        - $ref: '#/components/schemas/FeedItem'
+        - type: object
+          properties:
+            video:
+              $ref: '#/components/schemas/VideoSummary'
+
+    StoryFeedItem:
+      allOf:
+        - $ref: '#/components/schemas/FeedItem'
+        - type: object
+          properties:
+            story:
+              $ref: '#/components/schemas/StorySummary'
+
+    AdFeedItem:
+      allOf:
+        - $ref: '#/components/schemas/FeedItem'
+        - type: object
+          properties:
+            ad:
+              $ref: '#/components/schemas/AdContent'
+
+    SuggestionFeedItem:
+      allOf:
+        - $ref: '#/components/schemas/FeedItem'
+        - type: object
+          properties:
+            suggestion:
+              $ref: '#/components/schemas/ContentSuggestion'
+
+    PostSummary:
+      type: object
+      properties:
+        postId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        title:
+          type: string
+        content:
+          type: string
+          maxLength: 500
+        mediaPreview:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaPreview'
+        engagement:
+          $ref: '#/components/schemas/EngagementSummary'
+        createdAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+
+    VideoSummary:
+      type: object
+      properties:
+        videoId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        title:
+          type: string
+        description:
+          type: string
+          maxLength: 300
+        thumbnailUrl:
+          type: string
+          format: uri
+        duration:
+          type: integer
+          description: Duration in seconds
+        engagement:
+          $ref: '#/components/schemas/EngagementSummary'
+        createdAt:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+
+    StorySummary:
+      type: object
+      properties:
+        storyId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        mediaPreview:
+          $ref: '#/components/schemas/MediaPreview'
+        expiresAt:
+          type: string
+          format: date-time
+        viewsCount:
+          type: integer
+
+    UserSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        avatar:
+          type: string
+          format: uri
+        isVerified:
+          type: boolean
+        followerCount:
+          type: integer
+
+    MediaPreview:
+      type: object
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [image, video, audio]
+        url:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+        altText:
+          type: string
+
+    EngagementSummary:
+      type: object
+      properties:
+        likesCount:
+          type: integer
+        commentsCount:
+          type: integer
+        sharesCount:
+          type: integer
+        viewsCount:
+          type: integer
+        engagementRate:
+          type: number
+          format: float
+
+    AdContent:
+      type: object
+      properties:
+        adId:
+          type: string
+          format: uuid
+        advertiser:
+          $ref: '#/components/schemas/UserSummary'
+        title:
+          type: string
+        description:
+          type: string
+        mediaUrl:
+          type: string
+          format: uri
+        callToAction:
+          type: string
+        targetUrl:
+          type: string
+          format: uri
+        sponsored:
+          type: boolean
+          default: true
+
+    ContentSuggestion:
+      type: object
+      properties:
+        suggestionId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [follow_user, join_community, explore_topic, try_feature]
+        title:
+          type: string
+        description:
+          type: string
+        actionText:
+          type: string
+        data:
+          type: object
+          description: Suggestion-specific data
+
+    FeedResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedItem'
+        cursor:
+          type: string
+          description: Cursor for next page
+        hasMore:
+          type: boolean
+        refreshedAt:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          properties:
+            totalItems:
+              type: integer
+            algorithmVersion:
+              type: string
+            personalizationScore:
+              type: number
+              format: float
+
+    TrendingResponse:
+      type: object
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendingPost'
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendingVideo'
+        hashtags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendingHashtag'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendingTopic'
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendingUser'
+        timeframe:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    TrendingPost:
+      allOf:
+        - $ref: '#/components/schemas/PostSummary'
+        - type: object
+          properties:
+            trendingScore:
+              type: number
+              format: float
+            velocityScore:
+              type: number
+              format: float
+
+    TrendingVideo:
+      allOf:
+        - $ref: '#/components/schemas/VideoSummary'
+        - type: object
+          properties:
+            trendingScore:
+              type: number
+              format: float
+            velocityScore:
+              type: number
+              format: float
+
+    TrendingHashtag:
+      type: object
+      properties:
+        hashtag:
+          type: string
+        count:
+          type: integer
+        change:
+          type: number
+          format: float
+          description: Percentage change from previous period
+        category:
+          type: string
+        relatedTopics:
+          type: array
+          items:
+            type: string
+
+    TrendingTopic:
+      type: object
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        postsCount:
+          type: integer
+        trend:
+          type: string
+          enum: [rising, stable, declining]
+        relatedHashtags:
+          type: array
+          items:
+            type: string
+
+    TrendingUser:
+      allOf:
+        - $ref: '#/components/schemas/UserSummary'
+        - type: object
+          properties:
+            trendingReason:
+              type: string
+            newFollowers:
+              type: integer
+            engagementGrowth:
+              type: number
+              format: float
+
+    RecommendationsResponse:
+      type: object
+      properties:
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recommendation'
+        refreshToken:
+          type: string
+          description: Token for getting next batch
+
+    Recommendation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [content, user, community, topic]
+        title:
+          type: string
+        description:
+          type: string
+        reason:
+          type: string
+          description: Why this is recommended
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        data:
+          type: object
+          description: Recommendation-specific data
+
+    FeedPreferences:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        contentTypes:
+          type: object
+          properties:
+            posts:
+              type: boolean
+            videos:
+              type: boolean
+            stories:
+              type: boolean
+            ads:
+              type: boolean
+            suggestions:
+              type: boolean
+        sources:
+          type: object
+          properties:
+            following:
+              type: boolean
+            friends:
+              type: boolean
+            discover:
+              type: boolean
+            trending:
+              type: boolean
+        interests:
+          type: array
+          items:
+            type: string
+        blockedKeywords:
+          type: array
+          items:
+            type: string
+        sensitivity:
+          type: object
+          properties:
+            explicitContent:
+              type: boolean
+            politicalContent:
+              type: boolean
+            violentContent:
+              type: boolean
+        algorithm:
+          type: object
+          properties:
+            chronological:
+              type: boolean
+              description: Show content in chronological order
+            personalized:
+              type: boolean
+              description: Use algorithmic personalization
+            diversityBoost:
+              type: boolean
+              description: Boost content from diverse creators
+        updatedAt:
+          type: string
+          format: date-time
+
+    UpdateFeedPreferencesRequest:
+      type: object
+      properties:
+        contentTypes:
+          type: object
+          properties:
+            posts:
+              type: boolean
+            videos:
+              type: boolean
+            stories:
+              type: boolean
+            ads:
+              type: boolean
+            suggestions:
+              type: boolean
+        sources:
+          type: object
+          properties:
+            following:
+              type: boolean
+            friends:
+              type: boolean
+            discover:
+              type: boolean
+            trending:
+              type: boolean
+        interests:
+          type: array
+          items:
+            type: string
+        blockedKeywords:
+          type: array
+          items:
+            type: string
+        sensitivity:
+          type: object
+        algorithm:
+          type: object
+
+    FeedFeedbackRequest:
+      type: object
+      required:
+        - itemId
+        - feedback
+      properties:
+        itemId:
+          type: string
+          format: uuid
+          description: ID of the feed item
+        feedback:
+          type: string
+          enum: [like, dislike, not_interested, spam, inappropriate, hide_author]
+        reason:
+          type: string
+          maxLength: 500
+          description: Optional reason for the feedback
+
+    FeedFeedbackResponse:
+      type: object
+      properties:
+        acknowledged:
+          type: boolean
+        action:
+          type: string
+          description: Action taken based on feedback
+        timestamp:
+          type: string
+          format: date-time
+
+    TopicsResponse:
+      type: object
+      properties:
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+        trending:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendingTopic'
+        personalized:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+        followed:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+
+    Topic:
+      type: object
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        followersCount:
+          type: integer
+        postsCount:
+          type: integer
+        isFollowing:
+          type: boolean
+        imageUrl:
+          type: string
+          format: uri
+        relatedTopics:
+          type: array
+          items:
+            type: string
+
+    TopicFollowResponse:
+      type: object
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        isFollowing:
+          type: boolean
+        followedAt:
+          type: string
+          format: date-time
+
+    FeedAnalytics:
+      type: object
+      properties:
+        period:
+          type: string
+        metrics:
+          type: object
+          properties:
+            impressions:
+              type: integer
+            uniqueViews:
+              type: integer
+            engagement:
+              type: number
+              format: float
+            clickThroughRate:
+              type: number
+              format: float
+            averageTimeSpent:
+              type: number
+              format: float
+        demographics:
+          type: object
+          properties:
+            ageGroups:
+              type: object
+              additionalProperties:
+                type: integer
+            locations:
+              type: object
+              additionalProperties:
+                type: integer
+            interests:
+              type: object
+              additionalProperties:
+                type: integer
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              impressions:
+                type: integer
+              engagement:
+                type: number
+                format: float
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

@@ -1,0 +1,1346 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Messaging Service API
+  description: |
+    Handles all messaging and real-time communication features including:
+    - Direct messages between users
+    - Group chats and conversations
+    - Community channels and servers (Discord-style)
+    - Voice and video calls
+    - Message threading and reactions
+    - File sharing and media messages
+    - Message encryption and privacy
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/messaging/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/messaging/v1
+    description: Staging
+
+paths:
+  /conversations:
+    get:
+      summary: Get user conversations
+      description: Retrieve all conversations for the authenticated user
+      operationId: getConversations
+      tags:
+        - Conversations
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          description: Filter by conversation type
+          schema:
+            $ref: '#/components/schemas/ConversationType'
+        - name: unreadOnly
+          in: query
+          description: Show only unread conversations
+          schema:
+            type: boolean
+            default: false
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Conversations retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationsResponse'
+
+    post:
+      summary: Create new conversation
+      description: Start a new direct message or group conversation
+      operationId: createConversation
+      tags:
+        - Conversations
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConversationRequest'
+      responses:
+        '201':
+          description: Conversation created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+
+  /conversations/{conversationId}:
+    get:
+      summary: Get conversation details
+      description: Retrieve details of a specific conversation
+      operationId: getConversation
+      tags:
+        - Conversations
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Conversation retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '404':
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update conversation
+      description: Update conversation settings (title, description, etc.)
+      operationId: updateConversation
+      tags:
+        - Conversations
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateConversationRequest'
+      responses:
+        '200':
+          description: Conversation updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+
+    delete:
+      summary: Leave or delete conversation
+      description: Leave a group conversation or delete a direct message
+      operationId: leaveConversation
+      tags:
+        - Conversations
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Successfully left or deleted conversation
+
+  /conversations/{conversationId}/messages:
+    get:
+      summary: Get conversation messages
+      description: Retrieve messages from a conversation with pagination
+      operationId: getConversationMessages
+      tags:
+        - Messages
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: before
+          in: query
+          description: Get messages before this message ID
+          schema:
+            type: string
+            format: uuid
+        - name: after
+          in: query
+          description: Get messages after this message ID
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Messages retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesResponse'
+
+    post:
+      summary: Send message
+      description: Send a new message to a conversation
+      operationId: sendMessage
+      tags:
+        - Messages
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: Message sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+  /conversations/{conversationId}/participants:
+    get:
+      summary: Get conversation participants
+      description: Retrieve all participants in a conversation
+      operationId: getConversationParticipants
+      tags:
+        - Participants
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Participants retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantsResponse'
+
+    post:
+      summary: Add participant
+      description: Add a user to a group conversation
+      operationId: addParticipant
+      tags:
+        - Participants
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddParticipantRequest'
+      responses:
+        '201':
+          description: Participant added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participant'
+
+  /conversations/{conversationId}/participants/{userId}:
+    delete:
+      summary: Remove participant
+      description: Remove a user from a group conversation
+      operationId: removeParticipant
+      tags:
+        - Participants
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Participant removed successfully
+
+  /messages/{messageId}:
+    get:
+      summary: Get message by ID
+      description: Retrieve a specific message by its ID
+      operationId: getMessage
+      tags:
+        - Messages
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Message retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+    put:
+      summary: Edit message
+      description: Edit an existing message (author only)
+      operationId: editMessage
+      tags:
+        - Messages
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditMessageRequest'
+      responses:
+        '200':
+          description: Message edited successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+    delete:
+      summary: Delete message
+      description: Delete a message (author or admin only)
+      operationId: deleteMessage
+      tags:
+        - Messages
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Message deleted successfully
+
+  /messages/{messageId}/reactions:
+    get:
+      summary: Get message reactions
+      description: Retrieve reactions for a specific message
+      operationId: getMessageReactions
+      tags:
+        - Reactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Reactions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageReactionsResponse'
+
+    post:
+      summary: Add reaction to message
+      description: React to a message with emoji
+      operationId: addMessageReaction
+      tags:
+        - Reactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddReactionRequest'
+      responses:
+        '201':
+          description: Reaction added successfully
+
+    delete:
+      summary: Remove reaction from message
+      description: Remove user's reaction from a message
+      operationId: removeMessageReaction
+      tags:
+        - Reactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Reaction removed successfully
+
+  /messages/{messageId}/thread:
+    get:
+      summary: Get message thread
+      description: Retrieve thread replies to a message
+      operationId: getMessageThread
+      tags:
+        - Threads
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Thread retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadResponse'
+
+    post:
+      summary: Reply to message thread
+      description: Add a reply to a message thread
+      operationId: replyToThread
+      tags:
+        - Threads
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreadReplyRequest'
+      responses:
+        '201':
+          description: Reply added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+
+  /servers:
+    get:
+      summary: Get user servers
+      description: Retrieve servers/communities the user is a member of
+      operationId: getUserServers
+      tags:
+        - Servers
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Servers retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServersResponse'
+
+    post:
+      summary: Create server
+      description: Create a new server/community
+      operationId: createServer
+      tags:
+        - Servers
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateServerRequest'
+      responses:
+        '201':
+          description: Server created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Server'
+
+  /servers/{serverId}:
+    get:
+      summary: Get server details
+      description: Retrieve details of a specific server
+      operationId: getServer
+      tags:
+        - Servers
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Server retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Server'
+
+  /servers/{serverId}/channels:
+    get:
+      summary: Get server channels
+      description: Retrieve all channels in a server
+      operationId: getServerChannels
+      tags:
+        - Channels
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Channels retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelsResponse'
+
+    post:
+      summary: Create channel
+      description: Create a new channel in a server
+      operationId: createChannel
+      tags:
+        - Channels
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: serverId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChannelRequest'
+      responses:
+        '201':
+          description: Channel created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+
+  /calls:
+    get:
+      summary: Get user calls
+      description: Retrieve call history for the authenticated user
+      operationId: getUserCalls
+      tags:
+        - Calls
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filter by call status
+          schema:
+            $ref: '#/components/schemas/CallStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Calls retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallsResponse'
+
+    post:
+      summary: Initiate call
+      description: Start a voice or video call
+      operationId: initiateCall
+      tags:
+        - Calls
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitiateCallRequest'
+      responses:
+        '201':
+          description: Call initiated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+
+  /calls/{callId}:
+    get:
+      summary: Get call details
+      description: Retrieve details of a specific call
+      operationId: getCall
+      tags:
+        - Calls
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: callId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Call retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+
+    put:
+      summary: Update call status
+      description: Accept, decline, or end a call
+      operationId: updateCallStatus
+      tags:
+        - Calls
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: callId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCallRequest'
+      responses:
+        '200':
+          description: Call status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Call'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ConversationType:
+      type: string
+      enum: [direct, group, channel]
+      description: Type of conversation
+
+    MessageType:
+      type: string
+      enum: [text, image, video, audio, file, system, call]
+      description: Type of message
+
+    CallType:
+      type: string
+      enum: [voice, video]
+      description: Type of call
+
+    CallStatus:
+      type: string
+      enum: [initiated, ringing, active, ended, declined, missed]
+      description: Status of a call
+
+    ChannelType:
+      type: string
+      enum: [text, voice, video, announcement]
+      description: Type of channel in a server
+
+    Conversation:
+      type: object
+      properties:
+        conversationId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ConversationType'
+        title:
+          type: string
+        description:
+          type: string
+        avatar:
+          type: string
+          format: uri
+        isEncrypted:
+          type: boolean
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        lastMessage:
+          $ref: '#/components/schemas/MessageSummary'
+        participantCount:
+          type: integer
+        unreadCount:
+          type: integer
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participant'
+
+    CreateConversationRequest:
+      type: object
+      required:
+        - type
+        - participantIds
+      properties:
+        type:
+          $ref: '#/components/schemas/ConversationType'
+        participantIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        isEncrypted:
+          type: boolean
+          default: false
+
+    UpdateConversationRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        avatar:
+          type: string
+          format: uuid
+
+    ConversationsResponse:
+      type: object
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    Message:
+      type: object
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        conversationId:
+          type: string
+          format: uuid
+        senderId:
+          type: string
+          format: uuid
+        sender:
+          $ref: '#/components/schemas/UserSummary'
+        type:
+          $ref: '#/components/schemas/MessageType'
+        content:
+          type: string
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+        replyToMessageId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+        isEdited:
+          type: boolean
+        isDeleted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        readBy:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+                format: uuid
+              readAt:
+                type: string
+                format: date-time
+        reactions:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              format: uuid
+        threadCount:
+          type: integer
+
+    MessageSummary:
+      type: object
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        senderId:
+          type: string
+          format: uuid
+        senderName:
+          type: string
+        type:
+          $ref: '#/components/schemas/MessageType'
+        content:
+          type: string
+          maxLength: 100
+        createdAt:
+          type: string
+          format: date-time
+
+    UserSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        avatar:
+          type: string
+          format: uri
+        isOnline:
+          type: boolean
+
+    MessageAttachment:
+      type: object
+      properties:
+        attachmentId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [image, video, audio, document]
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+        size:
+          type: integer
+        mimeType:
+          type: string
+
+    SendMessageRequest:
+      type: object
+      required:
+        - content
+      properties:
+        type:
+          $ref: '#/components/schemas/MessageType'
+          default: text
+        content:
+          type: string
+          maxLength: 4000
+        attachmentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        replyToMessageId:
+          type: string
+          format: uuid
+
+    EditMessageRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          maxLength: 4000
+
+    MessagesResponse:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        hasMore:
+          type: boolean
+        oldestMessageId:
+          type: string
+          format: uuid
+        newestMessageId:
+          type: string
+          format: uuid
+
+    Participant:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        role:
+          type: string
+          enum: [owner, admin, moderator, member]
+        joinedAt:
+          type: string
+          format: date-time
+        permissions:
+          type: array
+          items:
+            type: string
+
+    AddParticipantRequest:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [admin, moderator, member]
+          default: member
+
+    ParticipantsResponse:
+      type: object
+      properties:
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participant'
+        totalCount:
+          type: integer
+
+    MessageReactionsResponse:
+      type: object
+      properties:
+        reactions:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/UserSummary'
+
+    AddReactionRequest:
+      type: object
+      required:
+        - emoji
+      properties:
+        emoji:
+          type: string
+          minLength: 1
+          maxLength: 10
+
+    ThreadResponse:
+      type: object
+      properties:
+        rootMessage:
+          $ref: '#/components/schemas/Message'
+        replies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    ThreadReplyRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          maxLength: 4000
+        attachmentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    Server:
+      type: object
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+          format: uri
+        ownerId:
+          type: string
+          format: uuid
+        memberCount:
+          type: integer
+        isPublic:
+          type: boolean
+        inviteCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        features:
+          type: array
+          items:
+            type: string
+
+    CreateServerRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        isPublic:
+          type: boolean
+          default: false
+        icon:
+          type: string
+          format: uuid
+
+    ServersResponse:
+      type: object
+      properties:
+        servers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Server'
+        totalCount:
+          type: integer
+
+    Channel:
+      type: object
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        serverId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          $ref: '#/components/schemas/ChannelType'
+        position:
+          type: integer
+        isPrivate:
+          type: boolean
+        permissions:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+        lastMessageId:
+          type: string
+          format: uuid
+
+    CreateChannelRequest:
+      type: object
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        type:
+          $ref: '#/components/schemas/ChannelType'
+        isPrivate:
+          type: boolean
+          default: false
+
+    ChannelsResponse:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Channel'
+        totalCount:
+          type: integer
+
+    Call:
+      type: object
+      properties:
+        callId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/CallType'
+        status:
+          $ref: '#/components/schemas/CallStatus'
+        initiatorId:
+          type: string
+          format: uuid
+        initiator:
+          $ref: '#/components/schemas/UserSummary'
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/CallParticipant'
+        conversationId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+          description: Duration in seconds
+        recordingUrl:
+          type: string
+          format: uri
+
+    CallParticipant:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        joinedAt:
+          type: string
+          format: date-time
+        leftAt:
+          type: string
+          format: date-time
+        isMuted:
+          type: boolean
+        isCameraOn:
+          type: boolean
+        isScreenSharing:
+          type: boolean
+
+    InitiateCallRequest:
+      type: object
+      required:
+        - type
+        - participantIds
+      properties:
+        type:
+          $ref: '#/components/schemas/CallType'
+        participantIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        conversationId:
+          type: string
+          format: uuid
+
+    UpdateCallRequest:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum: [accept, decline, end, mute, unmute, camera_on, camera_off, start_screen_share, stop_screen_share]
+
+    CallsResponse:
+      type: object
+      properties:
+        calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/Call'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

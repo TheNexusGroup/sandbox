@@ -1,0 +1,2087 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Monetization Service API
+  description: |
+    Handles all monetization features for the OmniSocial platform including:
+    - Creator monetization and revenue sharing
+    - Subscription tiers and management
+    - Advertisement serving and revenue
+    - Digital goods and merchandise sales
+    - Donations and fan funding
+    - Payment processing and payouts
+    - Revenue analytics and reporting
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/monetization/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/monetization/v1
+    description: Staging
+
+paths:
+  /creator/profile:
+    get:
+      summary: Get creator monetization profile
+      description: Retrieve creator's monetization profile and settings
+      operationId: getCreatorProfile
+      tags:
+        - Creator Profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Creator profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorProfile'
+        '404':
+          description: Creator profile not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update creator monetization profile
+      description: Update creator's monetization settings and preferences
+      operationId: updateCreatorProfile
+      tags:
+        - Creator Profile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCreatorProfileRequest'
+      responses:
+        '200':
+          description: Creator profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorProfile'
+
+    post:
+      summary: Create creator monetization profile
+      description: Enable monetization for a creator account
+      operationId: createCreatorProfile
+      tags:
+        - Creator Profile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCreatorProfileRequest'
+      responses:
+        '201':
+          description: Creator profile created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatorProfile'
+
+  /subscriptions/tiers:
+    get:
+      summary: Get subscription tiers
+      description: Retrieve creator's subscription tiers
+      operationId: getSubscriptionTiers
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: creator_id
+          in: query
+          description: Creator ID (required if not viewing own tiers)
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Subscription tiers retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionTiersResponse'
+
+    post:
+      summary: Create subscription tier
+      description: Create a new subscription tier for the creator
+      operationId: createSubscriptionTier
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubscriptionTierRequest'
+      responses:
+        '201':
+          description: Subscription tier created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionTier'
+
+  /subscriptions/tiers/{tierId}:
+    get:
+      summary: Get subscription tier details
+      description: Retrieve detailed information about a subscription tier
+      operationId: getSubscriptionTier
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: tierId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Subscription tier retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionTierDetails'
+
+    put:
+      summary: Update subscription tier
+      description: Update an existing subscription tier
+      operationId: updateSubscriptionTier
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: tierId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSubscriptionTierRequest'
+      responses:
+        '200':
+          description: Subscription tier updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionTier'
+
+    delete:
+      summary: Delete subscription tier
+      description: Delete a subscription tier (only if no active subscribers)
+      operationId: deleteSubscriptionTier
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: tierId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Subscription tier deleted successfully
+        '409':
+          description: Cannot delete tier with active subscribers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /subscriptions:
+    get:
+      summary: Get user subscriptions
+      description: Retrieve user's active subscriptions
+      operationId: getUserSubscriptions
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filter by subscription status
+          schema:
+            $ref: '#/components/schemas/SubscriptionStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Subscriptions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionsResponse'
+
+    post:
+      summary: Create subscription
+      description: Subscribe to a creator's tier
+      operationId: createSubscription
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubscriptionRequest'
+      responses:
+        '201':
+          description: Subscription created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+
+  /subscriptions/{subscriptionId}:
+    get:
+      summary: Get subscription details
+      description: Retrieve detailed information about a subscription
+      operationId: getSubscription
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Subscription retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionDetails'
+
+    put:
+      summary: Update subscription
+      description: Update subscription settings (change tier, pause, etc.)
+      operationId: updateSubscription
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSubscriptionRequest'
+      responses:
+        '200':
+          description: Subscription updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+
+    delete:
+      summary: Cancel subscription
+      description: Cancel an active subscription
+      operationId: cancelSubscription
+      tags:
+        - Subscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelSubscriptionRequest'
+      responses:
+        '200':
+          description: Subscription cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+
+  /donations:
+    get:
+      summary: Get donations
+      description: Retrieve donations made or received
+      operationId: getDonations
+      tags:
+        - Donations
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          description: Type of donations to retrieve
+          schema:
+            type: string
+            enum: [sent, received]
+            default: received
+        - name: status
+          in: query
+          description: Filter by donation status
+          schema:
+            $ref: '#/components/schemas/DonationStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Donations retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationsResponse'
+
+    post:
+      summary: Make donation
+      description: Send a donation to a creator
+      operationId: makeDonation
+      tags:
+        - Donations
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDonationRequest'
+      responses:
+        '201':
+          description: Donation created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Donation'
+
+  /ads/campaigns:
+    get:
+      summary: Get ad campaigns
+      description: Retrieve advertising campaigns (advertiser view)
+      operationId: getAdCampaigns
+      tags:
+        - Advertising
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filter by campaign status
+          schema:
+            $ref: '#/components/schemas/CampaignStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Ad campaigns retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdCampaignsResponse'
+
+    post:
+      summary: Create ad campaign
+      description: Create a new advertising campaign
+      operationId: createAdCampaign
+      tags:
+        - Advertising
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAdCampaignRequest'
+      responses:
+        '201':
+          description: Ad campaign created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdCampaign'
+
+  /ads/campaigns/{campaignId}:
+    get:
+      summary: Get ad campaign details
+      description: Retrieve detailed information about an ad campaign
+      operationId: getAdCampaign
+      tags:
+        - Advertising
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: campaignId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Ad campaign retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdCampaignDetails'
+
+    put:
+      summary: Update ad campaign
+      description: Update an existing ad campaign
+      operationId: updateAdCampaign
+      tags:
+        - Advertising
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: campaignId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAdCampaignRequest'
+      responses:
+        '200':
+          description: Ad campaign updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdCampaign'
+
+  /ads/serve:
+    post:
+      summary: Serve advertisement
+      description: Request an advertisement for display (internal API)
+      operationId: serveAd
+      tags:
+        - Ad Serving
+      security:
+        - ServiceAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdRequest'
+      responses:
+        '200':
+          description: Advertisement served successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdResponse'
+        '204':
+          description: No suitable advertisement available
+
+  /ads/track:
+    post:
+      summary: Track ad interaction
+      description: Track advertisement views, clicks, and conversions
+      operationId: trackAdInteraction
+      tags:
+        - Ad Serving
+      security:
+        - ServiceAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdTrackingRequest'
+      responses:
+        '202':
+          description: Ad interaction tracked successfully
+
+  /revenue:
+    get:
+      summary: Get revenue summary
+      description: Retrieve revenue analytics and earnings summary
+      operationId: getRevenueSummary
+      tags:
+        - Revenue
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          description: Revenue period
+          schema:
+            type: string
+            enum: [day, week, month, quarter, year]
+            default: month
+        - name: currency
+          in: query
+          description: Currency for revenue display
+          schema:
+            type: string
+            default: USD
+      responses:
+        '200':
+          description: Revenue summary retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueSummary'
+
+  /payouts:
+    get:
+      summary: Get payout history
+      description: Retrieve payout history and pending payments
+      operationId: getPayoutHistory
+      tags:
+        - Payouts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filter by payout status
+          schema:
+            $ref: '#/components/schemas/PayoutStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Payout history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayoutsResponse'
+
+    post:
+      summary: Request payout
+      description: Request a payout of available earnings
+      operationId: requestPayout
+      tags:
+        - Payouts
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutRequest'
+      responses:
+        '201':
+          description: Payout request created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payout'
+
+  /payment-methods:
+    get:
+      summary: Get payment methods
+      description: Retrieve user's payment methods
+      operationId: getPaymentMethods
+      tags:
+        - Payment Methods
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Payment methods retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethodsResponse'
+
+    post:
+      summary: Add payment method
+      description: Add a new payment method for the user
+      operationId: addPaymentMethod
+      tags:
+        - Payment Methods
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPaymentMethodRequest'
+      responses:
+        '201':
+          description: Payment method added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethod'
+
+  /payment-methods/{paymentMethodId}:
+    delete:
+      summary: Remove payment method
+      description: Remove a payment method from the user's account
+      operationId: removePaymentMethod
+      tags:
+        - Payment Methods
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: paymentMethodId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Payment method removed successfully
+
+  /transactions:
+    get:
+      summary: Get transaction history
+      description: Retrieve transaction history for the user
+      operationId: getTransactionHistory
+      tags:
+        - Transactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          description: Filter by transaction type
+          schema:
+            $ref: '#/components/schemas/TransactionType'
+        - name: status
+          in: query
+          description: Filter by transaction status
+          schema:
+            $ref: '#/components/schemas/TransactionStatus'
+        - name: start_date
+          in: query
+          description: Start date for filtering
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: End date for filtering
+          schema:
+            type: string
+            format: date
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Transaction history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionsResponse'
+
+  /marketplace/products:
+    get:
+      summary: Get creator products
+      description: Retrieve creator's marketplace products
+      operationId: getCreatorProducts
+      tags:
+        - Marketplace
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: creator_id
+          in: query
+          description: Creator ID (required if not viewing own products)
+          schema:
+            type: string
+            format: uuid
+        - name: category
+          in: query
+          description: Filter by product category
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Filter by product status
+          schema:
+            $ref: '#/components/schemas/ProductStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductsResponse'
+
+    post:
+      summary: Create product
+      description: Create a new marketplace product
+      operationId: createProduct
+      tags:
+        - Marketplace
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+
+  /marketplace/orders:
+    get:
+      summary: Get orders
+      description: Retrieve purchase orders (buyer or seller view)
+      operationId: getOrders
+      tags:
+        - Marketplace
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          description: View orders as buyer or seller
+          schema:
+            type: string
+            enum: [buyer, seller]
+            default: buyer
+        - name: status
+          in: query
+          description: Filter by order status
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Orders retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdersResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ServiceAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Service-to-service authentication
+
+  schemas:
+    SubscriptionStatus:
+      type: string
+      enum: [active, paused, cancelled, expired, pending]
+
+    DonationStatus:
+      type: string
+      enum: [completed, pending, failed, refunded]
+
+    CampaignStatus:
+      type: string
+      enum: [draft, active, paused, completed, cancelled]
+
+    PayoutStatus:
+      type: string
+      enum: [pending, processing, completed, failed, cancelled]
+
+    TransactionType:
+      type: string
+      enum: [subscription, donation, ad_revenue, product_sale, payout, refund]
+
+    TransactionStatus:
+      type: string
+      enum: [pending, completed, failed, cancelled, refunded]
+
+    ProductStatus:
+      type: string
+      enum: [draft, active, inactive, sold_out, discontinued]
+
+    OrderStatus:
+      type: string
+      enum: [pending, confirmed, shipped, delivered, cancelled, refunded]
+
+    CreatorProfile:
+      type: object
+      properties:
+        creatorId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [active, pending_verification, suspended, disabled]
+        monetizationEnabled:
+          type: boolean
+        categories:
+          type: array
+          items:
+            type: string
+        payoutThreshold:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        taxInformation:
+          $ref: '#/components/schemas/TaxInformation'
+        bankingDetails:
+          $ref: '#/components/schemas/BankingDetails'
+        settings:
+          $ref: '#/components/schemas/MonetizationSettings'
+        stats:
+          $ref: '#/components/schemas/CreatorStats'
+        createdAt:
+          type: string
+          format: date-time
+        verifiedAt:
+          type: string
+          format: date-time
+
+    TaxInformation:
+      type: object
+      properties:
+        taxId:
+          type: string
+        businessType:
+          type: string
+          enum: [individual, business]
+        businessName:
+          type: string
+        address:
+          $ref: '#/components/schemas/Address'
+        w9Filed:
+          type: boolean
+        vatNumber:
+          type: string
+
+    BankingDetails:
+      type: object
+      properties:
+        accountType:
+          type: string
+          enum: [checking, savings]
+        bankName:
+          type: string
+        routingNumber:
+          type: string
+        accountNumberMasked:
+          type: string
+        isVerified:
+          type: boolean
+
+    Address:
+      type: object
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        zipCode:
+          type: string
+        country:
+          type: string
+
+    MonetizationSettings:
+      type: object
+      properties:
+        allowDonations:
+          type: boolean
+        minimumDonation:
+          type: number
+          format: decimal
+        allowSubscriptions:
+          type: boolean
+        allowAds:
+          type: boolean
+        adSharePercentage:
+          type: number
+          format: float
+        allowMarketplace:
+          type: boolean
+
+    CreatorStats:
+      type: object
+      properties:
+        totalRevenue:
+          type: number
+          format: decimal
+        monthlyRevenue:
+          type: number
+          format: decimal
+        totalSubscribers:
+          type: integer
+        activeSubscribers:
+          type: integer
+        totalDonations:
+          type: number
+          format: decimal
+        averageDonation:
+          type: number
+          format: decimal
+        adRevenue:
+          type: number
+          format: decimal
+        marketplaceRevenue:
+          type: number
+          format: decimal
+
+    CreateCreatorProfileRequest:
+      type: object
+      required:
+        - categories
+        - currency
+        - taxInformation
+      properties:
+        categories:
+          type: array
+          items:
+            type: string
+        currency:
+          type: string
+          default: USD
+        taxInformation:
+          $ref: '#/components/schemas/TaxInformation'
+        bankingDetails:
+          $ref: '#/components/schemas/BankingDetails'
+
+    UpdateCreatorProfileRequest:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            type: string
+        payoutThreshold:
+          type: number
+          format: decimal
+        settings:
+          $ref: '#/components/schemas/MonetizationSettings'
+        bankingDetails:
+          $ref: '#/components/schemas/BankingDetails'
+
+    SubscriptionTier:
+      type: object
+      properties:
+        tierId:
+          type: string
+          format: uuid
+        creatorId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        billing:
+          type: string
+          enum: [monthly, yearly]
+        benefits:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean
+        subscriberCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    SubscriptionTierDetails:
+      allOf:
+        - $ref: '#/components/schemas/SubscriptionTier'
+        - type: object
+          properties:
+            revenue:
+              type: object
+              properties:
+                monthly:
+                  type: number
+                  format: decimal
+                total:
+                  type: number
+                  format: decimal
+            subscribers:
+              type: array
+              items:
+                $ref: '#/components/schemas/SubscriberSummary'
+
+    SubscriberSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        subscribedAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+
+    CreateSubscriptionTierRequest:
+      type: object
+      required:
+        - name
+        - description
+        - price
+        - billing
+        - benefits
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        price:
+          type: number
+          format: decimal
+          minimum: 0.99
+        currency:
+          type: string
+          default: USD
+        billing:
+          type: string
+          enum: [monthly, yearly]
+        benefits:
+          type: array
+          items:
+            type: string
+          maxItems: 10
+
+    UpdateSubscriptionTierRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        price:
+          type: number
+          format: decimal
+          minimum: 0.99
+        benefits:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean
+
+    SubscriptionTiersResponse:
+      type: object
+      properties:
+        tiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubscriptionTier'
+        totalRevenue:
+          type: number
+          format: decimal
+        totalSubscribers:
+          type: integer
+
+    Subscription:
+      type: object
+      properties:
+        subscriptionId:
+          type: string
+          format: uuid
+        subscriberId:
+          type: string
+          format: uuid
+        subscriber:
+          $ref: '#/components/schemas/UserSummary'
+        creatorId:
+          type: string
+          format: uuid
+        creator:
+          $ref: '#/components/schemas/UserSummary'
+        tier:
+          $ref: '#/components/schemas/SubscriptionTier'
+        status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        currentPeriodStart:
+          type: string
+          format: date-time
+        currentPeriodEnd:
+          type: string
+          format: date-time
+        cancelAtPeriodEnd:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        cancelledAt:
+          type: string
+          format: date-time
+
+    UserSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        avatar:
+          type: string
+          format: uri
+
+    CreateSubscriptionRequest:
+      type: object
+      required:
+        - tierId
+        - paymentMethodId
+      properties:
+        tierId:
+          type: string
+          format: uuid
+        paymentMethodId:
+          type: string
+          format: uuid
+
+    SubscriptionDetails:
+      allOf:
+        - $ref: '#/components/schemas/Subscription'
+        - type: object
+          properties:
+            paymentHistory:
+              type: array
+              items:
+                $ref: '#/components/schemas/PaymentRecord'
+            benefits:
+              type: array
+              items:
+                type: string
+
+    PaymentRecord:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [pending, completed, failed]
+        paidAt:
+          type: string
+          format: date-time
+
+    UpdateSubscriptionRequest:
+      type: object
+      properties:
+        tierId:
+          type: string
+          format: uuid
+        pauseUntil:
+          type: string
+          format: date-time
+        cancelAtPeriodEnd:
+          type: boolean
+
+    CancelSubscriptionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum: [too_expensive, not_using, content_quality, technical_issues, other]
+        feedback:
+          type: string
+          maxLength: 500
+        immediate:
+          type: boolean
+          default: false
+
+    SubscriptionsResponse:
+      type: object
+      properties:
+        subscriptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subscription'
+        totalCount:
+          type: integer
+        summary:
+          type: object
+          properties:
+            active:
+              type: integer
+            paused:
+              type: integer
+            cancelled:
+              type: integer
+            monthlySpend:
+              type: number
+              format: decimal
+
+    Donation:
+      type: object
+      properties:
+        donationId:
+          type: string
+          format: uuid
+        donorId:
+          type: string
+          format: uuid
+        donor:
+          $ref: '#/components/schemas/UserSummary'
+        recipientId:
+          type: string
+          format: uuid
+        recipient:
+          $ref: '#/components/schemas/UserSummary'
+        amount:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        message:
+          type: string
+        isAnonymous:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/DonationStatus'
+        createdAt:
+          type: string
+          format: date-time
+        processedAt:
+          type: string
+          format: date-time
+
+    CreateDonationRequest:
+      type: object
+      required:
+        - recipientId
+        - amount
+        - paymentMethodId
+      properties:
+        recipientId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: decimal
+          minimum: 1.00
+        currency:
+          type: string
+          default: USD
+        message:
+          type: string
+          maxLength: 500
+        isAnonymous:
+          type: boolean
+          default: false
+        paymentMethodId:
+          type: string
+          format: uuid
+
+    DonationsResponse:
+      type: object
+      properties:
+        donations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Donation'
+        totalCount:
+          type: integer
+        summary:
+          type: object
+          properties:
+            totalAmount:
+              type: number
+              format: decimal
+            averageAmount:
+              type: number
+              format: decimal
+            currency:
+              type: string
+
+    AdCampaign:
+      type: object
+      properties:
+        campaignId:
+          type: string
+          format: uuid
+        advertiserId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        objective:
+          type: string
+          enum: [awareness, traffic, conversions, engagement]
+        budget:
+          type: object
+          properties:
+            type:
+              type: string
+              enum: [daily, total]
+            amount:
+              type: number
+              format: decimal
+            currency:
+              type: string
+        targeting:
+          $ref: '#/components/schemas/AdTargeting'
+        creative:
+          $ref: '#/components/schemas/AdCreative'
+        status:
+          $ref: '#/components/schemas/CampaignStatus'
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    AdTargeting:
+      type: object
+      properties:
+        demographics:
+          type: object
+          properties:
+            ageMin:
+              type: integer
+            ageMax:
+              type: integer
+            genders:
+              type: array
+              items:
+                type: string
+        interests:
+          type: array
+          items:
+            type: string
+        locations:
+          type: array
+          items:
+            type: string
+        languages:
+          type: array
+          items:
+            type: string
+        devices:
+          type: array
+          items:
+            type: string
+            enum: [mobile, desktop, tablet]
+
+    AdCreative:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        imageUrl:
+          type: string
+          format: uri
+        videoUrl:
+          type: string
+          format: uri
+        callToAction:
+          type: string
+          enum: [learn_more, shop_now, sign_up, download, contact]
+        destinationUrl:
+          type: string
+          format: uri
+
+    CreateAdCampaignRequest:
+      type: object
+      required:
+        - name
+        - objective
+        - budget
+        - targeting
+        - creative
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        objective:
+          type: string
+          enum: [awareness, traffic, conversions, engagement]
+        budget:
+          type: object
+          required: [type, amount]
+          properties:
+            type:
+              type: string
+              enum: [daily, total]
+            amount:
+              type: number
+              format: decimal
+            currency:
+              type: string
+              default: USD
+        targeting:
+          $ref: '#/components/schemas/AdTargeting'
+        creative:
+          $ref: '#/components/schemas/AdCreative'
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+
+    AdCampaignDetails:
+      allOf:
+        - $ref: '#/components/schemas/AdCampaign'
+        - type: object
+          properties:
+            performance:
+              $ref: '#/components/schemas/CampaignPerformance'
+
+    CampaignPerformance:
+      type: object
+      properties:
+        impressions:
+          type: integer
+        clicks:
+          type: integer
+        conversions:
+          type: integer
+        spend:
+          type: number
+          format: decimal
+        cpm:
+          type: number
+          format: decimal
+        cpc:
+          type: number
+          format: decimal
+        ctr:
+          type: number
+          format: float
+
+    UpdateAdCampaignRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        budget:
+          type: object
+        targeting:
+          $ref: '#/components/schemas/AdTargeting'
+        creative:
+          $ref: '#/components/schemas/AdCreative'
+        status:
+          $ref: '#/components/schemas/CampaignStatus'
+
+    AdCampaignsResponse:
+      type: object
+      properties:
+        campaigns:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdCampaign'
+        totalCount:
+          type: integer
+        totalSpend:
+          type: number
+          format: decimal
+
+    AdRequest:
+      type: object
+      required:
+        - userId
+        - placement
+        - context
+      properties:
+        userId:
+          type: string
+          format: uuid
+        placement:
+          type: string
+          enum: [feed, sidebar, banner, video_pre_roll, video_mid_roll]
+        context:
+          type: object
+          properties:
+            contentId:
+              type: string
+              format: uuid
+            contentType:
+              type: string
+            tags:
+              type: array
+              items:
+                type: string
+        userProfile:
+          type: object
+          description: User targeting information
+
+    AdResponse:
+      type: object
+      properties:
+        adId:
+          type: string
+          format: uuid
+        campaignId:
+          type: string
+          format: uuid
+        creative:
+          $ref: '#/components/schemas/AdCreative'
+        trackingUrls:
+          type: object
+          properties:
+            impression:
+              type: string
+              format: uri
+            click:
+              type: string
+              format: uri
+
+    AdTrackingRequest:
+      type: object
+      required:
+        - adId
+        - eventType
+      properties:
+        adId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          enum: [impression, click, conversion]
+        userId:
+          type: string
+          format: uuid
+        timestamp:
+          type: string
+          format: date-time
+
+    RevenueSummary:
+      type: object
+      properties:
+        period:
+          type: string
+        totalRevenue:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        breakdown:
+          type: object
+          properties:
+            subscriptions:
+              type: number
+              format: decimal
+            donations:
+              type: number
+              format: decimal
+            ads:
+              type: number
+              format: decimal
+            marketplace:
+              type: number
+              format: decimal
+        growth:
+          type: object
+          properties:
+            percentage:
+              type: number
+              format: float
+            amount:
+              type: number
+              format: decimal
+        projections:
+          type: object
+          properties:
+            nextMonth:
+              type: number
+              format: decimal
+            nextQuarter:
+              type: number
+              format: decimal
+
+    Payout:
+      type: object
+      properties:
+        payoutId:
+          type: string
+          format: uuid
+        creatorId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        status:
+          $ref: '#/components/schemas/PayoutStatus'
+        method:
+          type: string
+          enum: [bank_transfer, paypal, check]
+        requestedAt:
+          type: string
+          format: date-time
+        processedAt:
+          type: string
+          format: date-time
+        estimatedArrival:
+          type: string
+          format: date-time
+        fees:
+          type: number
+          format: decimal
+
+    PayoutRequest:
+      type: object
+      required:
+        - amount
+        - method
+      properties:
+        amount:
+          type: number
+          format: decimal
+        method:
+          type: string
+          enum: [bank_transfer, paypal]
+        currency:
+          type: string
+          default: USD
+
+    PayoutsResponse:
+      type: object
+      properties:
+        payouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payout'
+        totalCount:
+          type: integer
+        availableBalance:
+          type: number
+          format: decimal
+        pendingPayouts:
+          type: number
+          format: decimal
+
+    PaymentMethod:
+      type: object
+      properties:
+        paymentMethodId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [credit_card, debit_card, paypal, bank_account]
+        lastFour:
+          type: string
+        brand:
+          type: string
+        expiryMonth:
+          type: integer
+        expiryYear:
+          type: integer
+        isDefault:
+          type: boolean
+        isVerified:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    AddPaymentMethodRequest:
+      type: object
+      required:
+        - type
+        - token
+      properties:
+        type:
+          type: string
+          enum: [credit_card, debit_card, paypal, bank_account]
+        token:
+          type: string
+          description: Tokenized payment method from payment processor
+        makeDefault:
+          type: boolean
+          default: false
+
+    PaymentMethodsResponse:
+      type: object
+      properties:
+        paymentMethods:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentMethod'
+        defaultMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+
+    Transaction:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/TransactionStatus'
+        relatedId:
+          type: string
+          format: uuid
+          description: ID of related subscription, donation, etc.
+        paymentMethod:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        processedAt:
+          type: string
+          format: date-time
+
+    TransactionsResponse:
+      type: object
+      properties:
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        totalCount:
+          type: integer
+        summary:
+          type: object
+          properties:
+            totalAmount:
+              type: number
+              format: decimal
+            byType:
+              type: object
+              additionalProperties:
+                type: number
+                format: decimal
+
+    Product:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        creatorId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        price:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+            format: uri
+        inventory:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateProductRequest:
+      type: object
+      required:
+        - name
+        - description
+        - category
+        - price
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        category:
+          type: string
+        price:
+          type: number
+          format: decimal
+          minimum: 0.01
+        currency:
+          type: string
+          default: USD
+        images:
+          type: array
+          items:
+            type: string
+            format: uuid
+        inventory:
+          type: integer
+          minimum: 0
+        tags:
+          type: array
+          items:
+            type: string
+
+    ProductsResponse:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        totalCount:
+          type: integer
+
+    Order:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        buyerId:
+          type: string
+          format: uuid
+        buyer:
+          $ref: '#/components/schemas/UserSummary'
+        sellerId:
+          type: string
+          format: uuid
+        seller:
+          $ref: '#/components/schemas/UserSummary'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        total:
+          type: number
+          format: decimal
+        currency:
+          type: string
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+        trackingNumber:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        shippedAt:
+          type: string
+          format: date-time
+        deliveredAt:
+          type: string
+          format: date-time
+
+    OrderItem:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        productName:
+          type: string
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+          format: decimal
+        totalPrice:
+          type: number
+          format: decimal
+
+    OrdersResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        totalCount:
+          type: integer
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

@@ -1,0 +1,894 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Social Graph Service API
+  description: |
+    Manages complex social relationships across different platform modes including:
+    - Friends (Facebook-style mutual connections)
+    - Followers/Following (Twitter/TikTok-style asymmetric relationships)
+    - Professional Connections (LinkedIn-style networking)
+    - Community Members (Discord-style server/group membership)
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/social-graph/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/social-graph/v1
+    description: Staging
+
+paths:
+  /relationships:
+    get:
+      summary: Get user relationships
+      description: Retrieve relationships for the authenticated user
+      operationId: getUserRelationships
+      tags:
+        - Relationships
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          description: Type of relationship to filter
+          schema:
+            $ref: '#/components/schemas/RelationshipType'
+        - name: status
+          in: query
+          description: Relationship status to filter
+          schema:
+            $ref: '#/components/schemas/RelationshipStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Relationships retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+
+  /relationships/{userId}:
+    get:
+      summary: Get relationship with specific user
+      description: Retrieve relationship status with another user
+      operationId: getRelationshipWith
+      tags:
+        - Relationships
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Relationship retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '404':
+          description: No relationship found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      summary: Create relationship request
+      description: Send friend request, follow user, or request connection
+      operationId: createRelationship
+      tags:
+        - Relationships
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelationshipRequest'
+      responses:
+        '201':
+          description: Relationship request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '409':
+          description: Relationship already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update relationship
+      description: Accept/decline friend request, update connection status
+      operationId: updateRelationship
+      tags:
+        - Relationships
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelationshipUpdate'
+      responses:
+        '200':
+          description: Relationship updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '404':
+          description: Relationship not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Remove relationship
+      description: Unfriend, unfollow, or remove connection
+      operationId: removeRelationship
+      tags:
+        - Relationships
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Relationship removed successfully
+        '404':
+          description: Relationship not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /followers:
+    get:
+      summary: Get user followers
+      description: Retrieve list of users following the authenticated user
+      operationId: getFollowers
+      tags:
+        - Followers
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Followers retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowersResponse'
+
+  /following:
+    get:
+      summary: Get users being followed
+      description: Retrieve list of users the authenticated user is following
+      operationId: getFollowing
+      tags:
+        - Followers
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Following list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowingResponse'
+
+  /connections:
+    get:
+      summary: Get professional connections
+      description: Retrieve professional network connections
+      operationId: getConnections
+      tags:
+        - Professional Connections
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: degree
+          in: query
+          description: Connection degree (1st, 2nd, 3rd)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 3
+            default: 1
+        - name: industry
+          in: query
+          description: Filter by industry
+          schema:
+            type: string
+        - name: company
+          in: query
+          description: Filter by company
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Connections retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionsResponse'
+
+  /suggestions:
+    get:
+      summary: Get relationship suggestions
+      description: Get suggested users to connect with based on mutual connections, interests, and activity
+      operationId: getRelationshipSuggestions
+      tags:
+        - Suggestions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          description: Type of suggestions to retrieve
+          schema:
+            $ref: '#/components/schemas/SuggestionType'
+          required: true
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Suggestions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionsResponse'
+
+  /blocked-users:
+    get:
+      summary: Get blocked users
+      description: Retrieve list of blocked users
+      operationId: getBlockedUsers
+      tags:
+        - Blocking
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Blocked users retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockedUsersResponse'
+
+    post:
+      summary: Block user
+      description: Block a user from interacting with you
+      operationId: blockUser
+      tags:
+        - Blocking
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockUserRequest'
+      responses:
+        '201':
+          description: User blocked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockedUser'
+
+  /blocked-users/{userId}:
+    delete:
+      summary: Unblock user
+      description: Remove user from blocked list
+      operationId: unblockUser
+      tags:
+        - Blocking
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: User unblocked successfully
+        '404':
+          description: User not in blocked list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /communities/{communityId}/members:
+    get:
+      summary: Get community members
+      description: Retrieve members of a community/server
+      operationId: getCommunityMembers
+      tags:
+        - Community Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: communityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: query
+          description: Filter by member role
+          schema:
+            $ref: '#/components/schemas/CommunityRole'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Community members retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunityMembersResponse'
+
+    post:
+      summary: Join community
+      description: Join a community/server
+      operationId: joinCommunity
+      tags:
+        - Community Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: communityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinCommunityRequest'
+      responses:
+        '201':
+          description: Successfully joined community
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunityMember'
+        '403':
+          description: Not authorized to join community
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /communities/{communityId}/members/{userId}:
+    put:
+      summary: Update member role
+      description: Update community member's role (requires admin permissions)
+      operationId: updateMemberRole
+      tags:
+        - Community Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: communityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+      responses:
+        '200':
+          description: Member role updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunityMember'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Leave or remove from community
+      description: Leave community or remove member (requires appropriate permissions)
+      operationId: leaveCommunity
+      tags:
+        - Community Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: communityId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Successfully left or removed from community
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RelationshipType:
+      type: string
+      enum: [friend, follower, following, connection, blocked, community_member]
+      description: Type of relationship between users
+
+    RelationshipStatus:
+      type: string
+      enum: [pending, accepted, declined, blocked]
+      description: Current status of the relationship
+
+    SuggestionType:
+      type: string
+      enum: [friends, connections, followers, communities]
+      description: Type of relationship suggestions
+
+    CommunityRole:
+      type: string
+      enum: [owner, admin, moderator, member, guest]
+      description: Role within a community
+
+    Relationship:
+      type: object
+      properties:
+        relationshipId:
+          type: string
+          format: uuid
+        fromUserId:
+          type: string
+          format: uuid
+        toUserId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/RelationshipType'
+        status:
+          $ref: '#/components/schemas/RelationshipStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          description: Additional relationship-specific data
+        mutualConnections:
+          type: integer
+        fromUser:
+          $ref: '#/components/schemas/UserSummary'
+        toUser:
+          $ref: '#/components/schemas/UserSummary'
+
+    UserSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        avatar:
+          type: string
+          format: uri
+        isVerified:
+          type: boolean
+        professionalInfo:
+          type: object
+          properties:
+            currentPosition:
+              type: string
+            company:
+              type: string
+
+    RelationshipRequest:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          $ref: '#/components/schemas/RelationshipType'
+        message:
+          type: string
+          maxLength: 300
+          description: Optional message for connection requests
+        metadata:
+          type: object
+          description: Additional request-specific data
+
+    RelationshipUpdate:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum: [accept, decline, cancel]
+        metadata:
+          type: object
+          description: Additional update-specific data
+
+    RelationshipResponse:
+      type: object
+      properties:
+        relationships:
+          type: array
+          items:
+            $ref: '#/components/schemas/Relationship'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    FollowersResponse:
+      type: object
+      properties:
+        followers:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSummary'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    FollowingResponse:
+      type: object
+      properties:
+        following:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSummary'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    ConnectionsResponse:
+      type: object
+      properties:
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Connection'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    Connection:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        degree:
+          type: integer
+          description: Connection degree (1st, 2nd, 3rd)
+        mutualConnections:
+          type: integer
+        relationshipPath:
+          type: array
+          items:
+            type: string
+          description: Path of connections to this user
+        connectedAt:
+          type: string
+          format: date-time
+
+    SuggestionsResponse:
+      type: object
+      properties:
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suggestion'
+        refreshToken:
+          type: string
+          description: Token to get next batch of suggestions
+
+    Suggestion:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        reason:
+          type: string
+          description: Why this user is suggested
+        mutualConnections:
+          type: integer
+        commonInterests:
+          type: array
+          items:
+            type: string
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+
+    BlockedUsersResponse:
+      type: object
+      properties:
+        blockedUsers:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlockedUser'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    BlockedUser:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        avatar:
+          type: string
+          format: uri
+        blockedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+
+    BlockUserRequest:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 500
+
+    CommunityMembersResponse:
+      type: object
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommunityMember'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    CommunityMember:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        role:
+          $ref: '#/components/schemas/CommunityRole'
+        joinedAt:
+          type: string
+          format: date-time
+        nickname:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean
+        lastSeen:
+          type: string
+          format: date-time
+
+    JoinCommunityRequest:
+      type: object
+      properties:
+        inviteCode:
+          type: string
+        message:
+          type: string
+          maxLength: 300
+
+    UpdateMemberRoleRequest:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          $ref: '#/components/schemas/CommunityRole'
+        permissions:
+          type: array
+          items:
+            type: string
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

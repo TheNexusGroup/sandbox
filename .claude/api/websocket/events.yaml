@@ -1,0 +1,1006 @@
+# OmniSocial WebSocket Event Definitions
+# Real-time event specifications for bidirectional communication
+
+apiVersion: "1.0.0"
+title: "OmniSocial WebSocket Events"
+description: |
+  WebSocket event definitions for real-time features across the OmniSocial platform.
+  Events are categorized by service and functionality, with standardized payload structures.
+
+# ===== CONNECTION MANAGEMENT =====
+
+connection:
+  connect:
+    description: "Initial connection to WebSocket server"
+    direction: "client->server"
+    authentication: "required"
+    payload:
+      type: "object"
+      required: ["token"]
+      properties:
+        token:
+          type: "string"
+          description: "JWT authentication token"
+        clientInfo:
+          type: "object"
+          properties:
+            userAgent: { type: "string" }
+            platform: { type: "string" }
+            version: { type: "string" }
+
+  connect_ack:
+    description: "Connection acknowledgment from server"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["status", "userId", "sessionId"]
+      properties:
+        status:
+          type: "string"
+          enum: ["success", "error"]
+        userId:
+          type: "string"
+          format: "uuid"
+        sessionId:
+          type: "string"
+          format: "uuid"
+        serverTime:
+          type: "string"
+          format: "date-time"
+        features:
+          type: "array"
+          items:
+            type: "string"
+
+  disconnect:
+    description: "Client disconnect notification"
+    direction: "client->server"
+    payload:
+      type: "object"
+      properties:
+        reason:
+          type: "string"
+          enum: ["user_action", "page_unload", "network_error"]
+
+  heartbeat:
+    description: "Keep-alive heartbeat"
+    direction: "bidirectional"
+    interval: "30s"
+    payload:
+      type: "object"
+      required: ["timestamp"]
+      properties:
+        timestamp:
+          type: "string"
+          format: "date-time"
+
+# ===== USER PRESENCE =====
+
+presence:
+  user_online:
+    description: "User came online"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["userId", "timestamp"]
+      properties:
+        userId:
+          type: "string"
+          format: "uuid"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        activity:
+          type: "string"
+          enum: ["active", "away", "busy"]
+
+  user_offline:
+    description: "User went offline"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["userId", "timestamp", "lastSeen"]
+      properties:
+        userId:
+          type: "string"
+          format: "uuid"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        lastSeen:
+          type: "string"
+          format: "date-time"
+
+  user_activity:
+    description: "User activity status change"
+    direction: "bidirectional"
+    payload:
+      type: "object"
+      required: ["userId", "activity", "timestamp"]
+      properties:
+        userId:
+          type: "string"
+          format: "uuid"
+        activity:
+          type: "string"
+          enum: ["active", "away", "busy", "invisible"]
+        timestamp:
+          type: "string"
+          format: "date-time"
+        location:
+          type: "string"
+          description: "Current page/section user is on"
+
+  typing_start:
+    description: "User started typing in a conversation"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["conversationId", "userId"]
+      properties:
+        conversationId:
+          type: "string"
+          format: "uuid"
+        userId:
+          type: "string"
+          format: "uuid"
+
+  typing_stop:
+    description: "User stopped typing in a conversation"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["conversationId", "userId"]
+      properties:
+        conversationId:
+          type: "string"
+          format: "uuid"
+        userId:
+          type: "string"
+          format: "uuid"
+
+  typing_indicator:
+    description: "Someone is typing in a conversation"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["conversationId", "users"]
+      properties:
+        conversationId:
+          type: "string"
+          format: "uuid"
+        users:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              userId: { type: "string", format: "uuid" }
+              username: { type: "string" }
+              displayName: { type: "string" }
+
+# ===== MESSAGING =====
+
+messaging:
+  message_send:
+    description: "Send a new message"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["conversationId", "content", "type", "tempId"]
+      properties:
+        conversationId:
+          type: "string"
+          format: "uuid"
+        content:
+          type: "string"
+          maxLength: 4000
+        type:
+          type: "string"
+          enum: ["text", "image", "video", "audio", "file"]
+        attachmentIds:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+        replyToMessageId:
+          type: "string"
+          format: "uuid"
+        tempId:
+          type: "string"
+          description: "Client-generated temporary ID for optimistic updates"
+
+  message_received:
+    description: "New message received"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["messageId", "conversationId", "sender", "content", "type", "timestamp"]
+      properties:
+        messageId:
+          type: "string"
+          format: "uuid"
+        conversationId:
+          type: "string"
+          format: "uuid"
+        sender:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            avatar: { type: "string", format: "uri" }
+        content:
+          type: "string"
+        type:
+          type: "string"
+          enum: ["text", "image", "video", "audio", "file", "system"]
+        attachments:
+          type: "array"
+          items:
+            type: "object"
+        replyTo:
+          type: "object"
+          properties:
+            messageId: { type: "string", format: "uuid" }
+            content: { type: "string" }
+            sender: { type: "string" }
+        timestamp:
+          type: "string"
+          format: "date-time"
+        tempId:
+          type: "string"
+          description: "Echoed back if this was sent by the same client"
+
+  message_edit:
+    description: "Edit an existing message"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["messageId", "content"]
+      properties:
+        messageId:
+          type: "string"
+          format: "uuid"
+        content:
+          type: "string"
+          maxLength: 4000
+
+  message_edited:
+    description: "Message was edited"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["messageId", "conversationId", "content", "editedAt"]
+      properties:
+        messageId:
+          type: "string"
+          format: "uuid"
+        conversationId:
+          type: "string"
+          format: "uuid"
+        content:
+          type: "string"
+        editedAt:
+          type: "string"
+          format: "date-time"
+
+  message_delete:
+    description: "Delete a message"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["messageId"]
+      properties:
+        messageId:
+          type: "string"
+          format: "uuid"
+
+  message_deleted:
+    description: "Message was deleted"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["messageId", "conversationId", "deletedAt"]
+      properties:
+        messageId:
+          type: "string"
+          format: "uuid"
+        conversationId:
+          type: "string"
+          format: "uuid"
+        deletedAt:
+          type: "string"
+          format: "date-time"
+
+  message_read:
+    description: "Mark messages as read"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["conversationId", "messageId"]
+      properties:
+        conversationId:
+          type: "string"
+          format: "uuid"
+        messageId:
+          type: "string"
+          format: "uuid"
+          description: "Latest message ID that was read"
+
+  message_read_receipt:
+    description: "Message read receipt"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["conversationId", "messageId", "readBy"]
+      properties:
+        conversationId:
+          type: "string"
+          format: "uuid"
+        messageId:
+          type: "string"
+          format: "uuid"
+        readBy:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            readAt: { type: "string", format: "date-time" }
+
+  message_reaction:
+    description: "React to a message"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["messageId", "emoji"]
+      properties:
+        messageId:
+          type: "string"
+          format: "uuid"
+        emoji:
+          type: "string"
+          minLength: 1
+          maxLength: 10
+
+  message_reaction_added:
+    description: "Reaction added to message"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["messageId", "conversationId", "emoji", "user", "timestamp"]
+      properties:
+        messageId:
+          type: "string"
+          format: "uuid"
+        conversationId:
+          type: "string"
+          format: "uuid"
+        emoji:
+          type: "string"
+        user:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+        timestamp:
+          type: "string"
+          format: "date-time"
+
+# ===== VOICE & VIDEO CALLS =====
+
+calls:
+  call_initiate:
+    description: "Start a voice or video call"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["type", "participantIds"]
+      properties:
+        type:
+          type: "string"
+          enum: ["voice", "video"]
+        participantIds:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+        conversationId:
+          type: "string"
+          format: "uuid"
+
+  call_incoming:
+    description: "Incoming call notification"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["callId", "type", "initiator"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+        type:
+          type: "string"
+          enum: ["voice", "video"]
+        initiator:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            avatar: { type: "string", format: "uri" }
+        participants:
+          type: "array"
+          items:
+            type: "object"
+        conversationId:
+          type: "string"
+          format: "uuid"
+
+  call_answer:
+    description: "Answer an incoming call"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["callId"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+
+  call_decline:
+    description: "Decline an incoming call"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["callId"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+        reason:
+          type: "string"
+          enum: ["busy", "declined", "unavailable"]
+
+  call_end:
+    description: "End an active call"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["callId"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+
+  call_status_changed:
+    description: "Call status update"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["callId", "status", "timestamp"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["ringing", "connecting", "active", "ended", "declined", "missed"]
+        timestamp:
+          type: "string"
+          format: "date-time"
+        duration:
+          type: "integer"
+          description: "Call duration in seconds (for ended calls)"
+
+  call_participant_joined:
+    description: "Participant joined the call"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["callId", "participant"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+        participant:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            isMuted: { type: "boolean" }
+            isCameraOn: { type: "boolean" }
+
+  call_participant_left:
+    description: "Participant left the call"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["callId", "userId"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+        userId:
+          type: "string"
+          format: "uuid"
+
+  call_media_toggle:
+    description: "Toggle microphone or camera"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["callId", "mediaType", "enabled"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+        mediaType:
+          type: "string"
+          enum: ["microphone", "camera"]
+        enabled:
+          type: "boolean"
+
+  call_media_changed:
+    description: "Participant's media state changed"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["callId", "userId", "mediaType", "enabled"]
+      properties:
+        callId:
+          type: "string"
+          format: "uuid"
+        userId:
+          type: "string"
+          format: "uuid"
+        mediaType:
+          type: "string"
+          enum: ["microphone", "camera"]
+        enabled:
+          type: "boolean"
+
+# ===== LIVE STREAMING =====
+
+livestream:
+  stream_start:
+    description: "Start broadcasting a live stream"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["channelId", "title"]
+      properties:
+        channelId:
+          type: "string"
+          format: "uuid"
+        title:
+          type: "string"
+          maxLength: 100
+        tags:
+          type: "array"
+          items:
+            type: "string"
+
+  stream_started:
+    description: "Live stream has started"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["streamId", "channelId", "streamer", "title", "startedAt"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+        channelId:
+          type: "string"
+          format: "uuid"
+        streamer:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            avatar: { type: "string", format: "uri" }
+        title:
+          type: "string"
+        tags:
+          type: "array"
+          items:
+            type: "string"
+        startedAt:
+          type: "string"
+          format: "date-time"
+
+  stream_end:
+    description: "End a live stream"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["streamId"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+
+  stream_ended:
+    description: "Live stream has ended"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["streamId", "channelId", "endedAt", "duration"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+        channelId:
+          type: "string"
+          format: "uuid"
+        endedAt:
+          type: "string"
+          format: "date-time"
+        duration:
+          type: "integer"
+          description: "Stream duration in seconds"
+        peakViewers:
+          type: "integer"
+        totalViews:
+          type: "integer"
+
+  stream_join:
+    description: "Join a live stream as viewer"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["streamId"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+
+  stream_leave:
+    description: "Leave a live stream"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["streamId"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+
+  stream_viewer_joined:
+    description: "New viewer joined the stream"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["streamId", "viewer", "viewersCount"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+        viewer:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+        viewersCount:
+          type: "integer"
+
+  stream_viewer_left:
+    description: "Viewer left the stream"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["streamId", "userId", "viewersCount"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+        userId:
+          type: "string"
+          format: "uuid"
+        viewersCount:
+          type: "integer"
+
+  stream_chat_message:
+    description: "Send message in live stream chat"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["streamId", "message"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+        message:
+          type: "string"
+          maxLength: 500
+        color:
+          type: "string"
+          pattern: "^#[0-9A-Fa-f]{6}$"
+
+  stream_chat_message_received:
+    description: "New message in live stream chat"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["streamId", "messageId", "sender", "message", "timestamp"]
+      properties:
+        streamId:
+          type: "string"
+          format: "uuid"
+        messageId:
+          type: "string"
+          format: "uuid"
+        sender:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            avatar: { type: "string", format: "uri" }
+            badges: { type: "array", items: { type: "string" } }
+        message:
+          type: "string"
+        color:
+          type: "string"
+        timestamp:
+          type: "string"
+          format: "date-time"
+
+# ===== NOTIFICATIONS =====
+
+notifications:
+  notification_received:
+    description: "New notification for user"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["notificationId", "type", "title", "message", "timestamp"]
+      properties:
+        notificationId:
+          type: "string"
+          format: "uuid"
+        type:
+          type: "string"
+          enum: ["like", "comment", "mention", "follow", "message", "live_stream", "system"]
+        title:
+          type: "string"
+        message:
+          type: "string"
+        data:
+          type: "object"
+          description: "Additional notification data"
+        actor:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            avatar: { type: "string", format: "uri" }
+        timestamp:
+          type: "string"
+          format: "date-time"
+        isRead:
+          type: "boolean"
+          default: false
+
+  notification_read:
+    description: "Mark notification as read"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["notificationId"]
+      properties:
+        notificationId:
+          type: "string"
+          format: "uuid"
+
+  notification_read_all:
+    description: "Mark all notifications as read"
+    direction: "client->server"
+    payload:
+      type: "object"
+      properties:
+        timestamp:
+          type: "string"
+          format: "date-time"
+          description: "Mark all notifications before this time as read"
+
+# ===== REAL-TIME CONTENT UPDATES =====
+
+content:
+  post_liked:
+    description: "Post received a new like"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["postId", "liker", "timestamp", "totalLikes"]
+      properties:
+        postId:
+          type: "string"
+          format: "uuid"
+        liker:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+        timestamp:
+          type: "string"
+          format: "date-time"
+        totalLikes:
+          type: "integer"
+
+  post_commented:
+    description: "Post received a new comment"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["postId", "commentId", "commenter", "content", "timestamp", "totalComments"]
+      properties:
+        postId:
+          type: "string"
+          format: "uuid"
+        commentId:
+          type: "string"
+          format: "uuid"
+        commenter:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+            displayName: { type: "string" }
+            avatar: { type: "string", format: "uri" }
+        content:
+          type: "string"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        totalComments:
+          type: "integer"
+
+  video_view:
+    description: "Video received a new view (throttled)"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["videoId", "totalViews", "timestamp"]
+      properties:
+        videoId:
+          type: "string"
+          format: "uuid"
+        totalViews:
+          type: "integer"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        viewer:
+          type: "object"
+          properties:
+            userId: { type: "string", format: "uuid" }
+            username: { type: "string" }
+
+# ===== ERROR HANDLING =====
+
+errors:
+  error:
+    description: "WebSocket error response"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["code", "message", "timestamp"]
+      properties:
+        code:
+          type: "string"
+          enum: ["AUTH_FAILED", "RATE_LIMITED", "INVALID_PAYLOAD", "PERMISSION_DENIED", "SERVER_ERROR"]
+        message:
+          type: "string"
+        details:
+          type: "object"
+        timestamp:
+          type: "string"
+          format: "date-time"
+        requestId:
+          type: "string"
+          description: "ID of the request that caused the error"
+
+# ===== RATE LIMITING =====
+
+rateLimits:
+  global:
+    description: "Global rate limits per connection"
+    limits:
+      - type: "messages_per_minute"
+        limit: 60
+        window: "60s"
+      - type: "events_per_second"
+        limit: 10
+        window: "1s"
+
+  specific:
+    message_send:
+      limit: 30
+      window: "60s"
+    call_initiate:
+      limit: 5
+      window: "300s"
+    stream_chat_message:
+      limit: 20
+      window: "60s"
+    notification_read:
+      limit: 100
+      window: "60s"
+
+# ===== ROOMS AND SUBSCRIPTIONS =====
+
+rooms:
+  description: "WebSocket rooms for targeted event delivery"
+  types:
+    user_presence:
+      pattern: "user:{userId}"
+      description: "User-specific presence and notification events"
+    conversation:
+      pattern: "conversation:{conversationId}"
+      description: "Messages and typing indicators for a conversation"
+    livestream:
+      pattern: "stream:{streamId}"
+      description: "Live stream events for viewers"
+    post_updates:
+      pattern: "post:{postId}"
+      description: "Real-time updates for a specific post"
+    video_updates:
+      pattern: "video:{videoId}"
+      description: "Real-time updates for a specific video"
+
+subscriptions:
+  join_room:
+    description: "Subscribe to events in a room"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["room"]
+      properties:
+        room:
+          type: "string"
+          pattern: "^(user|conversation|stream|post|video):[a-fA-F0-9-]+$"
+
+  leave_room:
+    description: "Unsubscribe from events in a room"
+    direction: "client->server"
+    payload:
+      type: "object"
+      required: ["room"]
+      properties:
+        room:
+          type: "string"
+          pattern: "^(user|conversation|stream|post|video):[a-fA-F0-9-]+$"
+
+  room_joined:
+    description: "Confirmation of room subscription"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["room", "timestamp"]
+      properties:
+        room:
+          type: "string"
+        timestamp:
+          type: "string"
+          format: "date-time"
+
+  room_left:
+    description: "Confirmation of room unsubscription"
+    direction: "server->client"
+    payload:
+      type: "object"
+      required: ["room", "timestamp"]
+      properties:
+        room:
+          type: "string"
+        timestamp:
+          type: "string"
+          format: "date-time"

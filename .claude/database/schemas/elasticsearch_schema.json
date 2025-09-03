@@ -1,0 +1,835 @@
+{
+  "omnisocial_settings": {
+    "settings": {
+      "number_of_shards": 5,
+      "number_of_replicas": 2,
+      "refresh_interval": "1s",
+      "max_result_window": 10000,
+      "analysis": {
+        "analyzer": {
+          "custom_text_analyzer": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["lowercase", "stop", "stemmer", "synonym_filter"]
+          },
+          "hashtag_analyzer": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["lowercase", "word_delimiter"]
+          },
+          "autocomplete_analyzer": {
+            "type": "custom",
+            "tokenizer": "edge_ngram_tokenizer",
+            "filter": ["lowercase"]
+          },
+          "search_analyzer": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["lowercase"]
+          }
+        },
+        "tokenizer": {
+          "edge_ngram_tokenizer": {
+            "type": "edge_ngram",
+            "min_gram": 2,
+            "max_gram": 10,
+            "token_chars": ["letter", "digit"]
+          }
+        },
+        "filter": {
+          "synonym_filter": {
+            "type": "synonym",
+            "synonyms": [
+              "dev,developer,programmer",
+              "js,javascript",
+              "py,python",
+              "ml,machine learning",
+              "ai,artificial intelligence"
+            ]
+          },
+          "word_delimiter": {
+            "type": "word_delimiter",
+            "preserve_original": true,
+            "catenate_all": true
+          }
+        }
+      }
+    }
+  },
+  "indices": {
+    "users": {
+      "mappings": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "username": {
+            "type": "keyword",
+            "fields": {
+              "autocomplete": {
+                "type": "text",
+                "analyzer": "autocomplete_analyzer",
+                "search_analyzer": "search_analyzer"
+              }
+            }
+          },
+          "email": {
+            "type": "keyword"
+          },
+          "display_name": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer",
+            "fields": {
+              "keyword": {
+                "type": "keyword"
+              },
+              "autocomplete": {
+                "type": "text",
+                "analyzer": "autocomplete_analyzer",
+                "search_analyzer": "search_analyzer"
+              }
+            }
+          },
+          "bio": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "skills": {
+            "type": "keyword",
+            "fields": {
+              "text": {
+                "type": "text",
+                "analyzer": "custom_text_analyzer"
+              }
+            }
+          },
+          "location": {
+            "properties": {
+              "city": {
+                "type": "keyword",
+                "fields": {
+                  "text": {
+                    "type": "text"
+                  }
+                }
+              },
+              "country": {
+                "type": "keyword"
+              },
+              "coordinates": {
+                "type": "geo_point"
+              }
+            }
+          },
+          "company": {
+            "type": "text",
+            "fields": {
+              "keyword": {
+                "type": "keyword"
+              }
+            }
+          },
+          "position": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "industry": {
+            "type": "keyword"
+          },
+          "is_verified": {
+            "type": "boolean"
+          },
+          "follower_count": {
+            "type": "integer"
+          },
+          "engagement_score": {
+            "type": "float"
+          },
+          "created_at": {
+            "type": "date"
+          },
+          "last_active": {
+            "type": "date"
+          },
+          "suggest": {
+            "type": "completion",
+            "contexts": [
+              {
+                "name": "user_type",
+                "type": "category"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "posts": {
+      "mappings": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "user_id": {
+            "type": "keyword"
+          },
+          "author": {
+            "properties": {
+              "id": {
+                "type": "keyword"
+              },
+              "username": {
+                "type": "keyword"
+              },
+              "display_name": {
+                "type": "text"
+              }
+            }
+          },
+          "type": {
+            "type": "keyword"
+          },
+          "content": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer",
+            "fields": {
+              "keyword": {
+                "type": "keyword",
+                "ignore_above": 256
+              }
+            }
+          },
+          "hashtags": {
+            "type": "keyword",
+            "fields": {
+              "analyzed": {
+                "type": "text",
+                "analyzer": "hashtag_analyzer"
+              }
+            }
+          },
+          "mentions": {
+            "type": "keyword"
+          },
+          "media": {
+            "type": "nested",
+            "properties": {
+              "type": {
+                "type": "keyword"
+              },
+              "url": {
+                "type": "keyword"
+              },
+              "alt_text": {
+                "type": "text"
+              }
+            }
+          },
+          "location": {
+            "properties": {
+              "name": {
+                "type": "text"
+              },
+              "coordinates": {
+                "type": "geo_point"
+              }
+            }
+          },
+          "visibility": {
+            "type": "keyword"
+          },
+          "language": {
+            "type": "keyword"
+          },
+          "engagement": {
+            "properties": {
+              "likes": {
+                "type": "integer"
+              },
+              "comments": {
+                "type": "integer"
+              },
+              "shares": {
+                "type": "integer"
+              },
+              "views": {
+                "type": "integer"
+              }
+            }
+          },
+          "engagement_score": {
+            "type": "float"
+          },
+          "created_at": {
+            "type": "date"
+          },
+          "updated_at": {
+            "type": "date"
+          },
+          "is_deleted": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "articles": {
+      "mappings": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "author_id": {
+            "type": "keyword"
+          },
+          "title": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer",
+            "fields": {
+              "keyword": {
+                "type": "keyword"
+              },
+              "suggest": {
+                "type": "completion"
+              }
+            }
+          },
+          "subtitle": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "slug": {
+            "type": "keyword"
+          },
+          "content": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "excerpt": {
+            "type": "text"
+          },
+          "categories": {
+            "type": "keyword",
+            "fields": {
+              "text": {
+                "type": "text"
+              }
+            }
+          },
+          "tags": {
+            "type": "keyword",
+            "fields": {
+              "text": {
+                "type": "text"
+              }
+            }
+          },
+          "reading_time": {
+            "type": "integer"
+          },
+          "word_count": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "keyword"
+          },
+          "visibility": {
+            "type": "keyword"
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "engagement": {
+            "properties": {
+              "views": {
+                "type": "integer"
+              },
+              "likes": {
+                "type": "integer"
+              },
+              "comments": {
+                "type": "integer"
+              },
+              "shares": {
+                "type": "integer"
+              }
+            }
+          },
+          "published_at": {
+            "type": "date"
+          },
+          "created_at": {
+            "type": "date"
+          },
+          "updated_at": {
+            "type": "date"
+          }
+        }
+      }
+    },
+    "jobs": {
+      "mappings": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "company_id": {
+            "type": "keyword"
+          },
+          "company": {
+            "properties": {
+              "id": {
+                "type": "keyword"
+              },
+              "name": {
+                "type": "text",
+                "fields": {
+                  "keyword": {
+                    "type": "keyword"
+                  }
+                }
+              },
+              "logo_url": {
+                "type": "keyword"
+              }
+            }
+          },
+          "title": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer",
+            "fields": {
+              "keyword": {
+                "type": "keyword"
+              },
+              "suggest": {
+                "type": "completion"
+              }
+            }
+          },
+          "description": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "requirements": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "benefits": {
+            "type": "text"
+          },
+          "location": {
+            "properties": {
+              "city": {
+                "type": "keyword",
+                "fields": {
+                  "text": {
+                    "type": "text"
+                  }
+                }
+              },
+              "state": {
+                "type": "keyword"
+              },
+              "country": {
+                "type": "keyword"
+              },
+              "coordinates": {
+                "type": "geo_point"
+              }
+            }
+          },
+          "remote_type": {
+            "type": "keyword"
+          },
+          "employment_type": {
+            "type": "keyword"
+          },
+          "experience_level": {
+            "type": "keyword"
+          },
+          "salary": {
+            "properties": {
+              "min": {
+                "type": "float"
+              },
+              "max": {
+                "type": "float"
+              },
+              "currency": {
+                "type": "keyword"
+              }
+            }
+          },
+          "skills_required": {
+            "type": "keyword",
+            "fields": {
+              "text": {
+                "type": "text",
+                "analyzer": "custom_text_analyzer"
+              }
+            }
+          },
+          "industry": {
+            "type": "keyword"
+          },
+          "department": {
+            "type": "keyword"
+          },
+          "application_deadline": {
+            "type": "date"
+          },
+          "status": {
+            "type": "keyword"
+          },
+          "view_count": {
+            "type": "integer"
+          },
+          "application_count": {
+            "type": "integer"
+          },
+          "posted_at": {
+            "type": "date"
+          },
+          "updated_at": {
+            "type": "date"
+          }
+        }
+      }
+    },
+    "groups": {
+      "mappings": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "name": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer",
+            "fields": {
+              "keyword": {
+                "type": "keyword"
+              },
+              "suggest": {
+                "type": "completion"
+              }
+            }
+          },
+          "slug": {
+            "type": "keyword"
+          },
+          "description": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "category": {
+            "type": "keyword",
+            "fields": {
+              "text": {
+                "type": "text"
+              }
+            }
+          },
+          "tags": {
+            "type": "keyword"
+          },
+          "privacy_type": {
+            "type": "keyword"
+          },
+          "member_count": {
+            "type": "integer"
+          },
+          "post_count": {
+            "type": "integer"
+          },
+          "activity_score": {
+            "type": "float"
+          },
+          "created_at": {
+            "type": "date"
+          },
+          "last_activity": {
+            "type": "date"
+          }
+        }
+      }
+    },
+    "messages": {
+      "mappings": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "conversation_id": {
+            "type": "keyword"
+          },
+          "sender_id": {
+            "type": "keyword"
+          },
+          "recipient_ids": {
+            "type": "keyword"
+          },
+          "content": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "type": {
+            "type": "keyword"
+          },
+          "attachments": {
+            "type": "nested",
+            "properties": {
+              "name": {
+                "type": "text"
+              },
+              "type": {
+                "type": "keyword"
+              },
+              "url": {
+                "type": "keyword"
+              }
+            }
+          },
+          "created_at": {
+            "type": "date"
+          },
+          "is_deleted": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "companies": {
+      "mappings": {
+        "properties": {
+          "id": {
+            "type": "keyword"
+          },
+          "name": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer",
+            "fields": {
+              "keyword": {
+                "type": "keyword"
+              },
+              "suggest": {
+                "type": "completion"
+              }
+            }
+          },
+          "slug": {
+            "type": "keyword"
+          },
+          "description": {
+            "type": "text",
+            "analyzer": "custom_text_analyzer"
+          },
+          "industry": {
+            "type": "keyword",
+            "fields": {
+              "text": {
+                "type": "text"
+              }
+            }
+          },
+          "size": {
+            "type": "keyword"
+          },
+          "location": {
+            "properties": {
+              "headquarters": {
+                "type": "text"
+              },
+              "offices": {
+                "type": "nested",
+                "properties": {
+                  "city": {
+                    "type": "keyword"
+                  },
+                  "country": {
+                    "type": "keyword"
+                  },
+                  "coordinates": {
+                    "type": "geo_point"
+                  }
+                }
+              }
+            }
+          },
+          "website": {
+            "type": "keyword"
+          },
+          "founded_year": {
+            "type": "integer"
+          },
+          "employee_count": {
+            "type": "integer_range"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "follower_count": {
+            "type": "integer"
+          },
+          "job_count": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "date"
+          }
+        }
+      }
+    },
+    "logs": {
+      "mappings": {
+        "properties": {
+          "timestamp": {
+            "type": "date"
+          },
+          "level": {
+            "type": "keyword"
+          },
+          "service": {
+            "type": "keyword"
+          },
+          "message": {
+            "type": "text"
+          },
+          "user_id": {
+            "type": "keyword"
+          },
+          "session_id": {
+            "type": "keyword"
+          },
+          "request_id": {
+            "type": "keyword"
+          },
+          "ip_address": {
+            "type": "ip"
+          },
+          "user_agent": {
+            "type": "text"
+          },
+          "method": {
+            "type": "keyword"
+          },
+          "path": {
+            "type": "keyword"
+          },
+          "status_code": {
+            "type": "integer"
+          },
+          "response_time": {
+            "type": "float"
+          },
+          "error": {
+            "properties": {
+              "type": {
+                "type": "keyword"
+              },
+              "message": {
+                "type": "text"
+              },
+              "stack_trace": {
+                "type": "text"
+              }
+            }
+          },
+          "metadata": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "analytics_events": {
+      "mappings": {
+        "properties": {
+          "event_id": {
+            "type": "keyword"
+          },
+          "event_type": {
+            "type": "keyword"
+          },
+          "user_id": {
+            "type": "keyword"
+          },
+          "session_id": {
+            "type": "keyword"
+          },
+          "timestamp": {
+            "type": "date"
+          },
+          "page": {
+            "type": "keyword"
+          },
+          "action": {
+            "type": "keyword"
+          },
+          "category": {
+            "type": "keyword"
+          },
+          "label": {
+            "type": "text"
+          },
+          "value": {
+            "type": "float"
+          },
+          "properties": {
+            "type": "object"
+          },
+          "device": {
+            "properties": {
+              "type": {
+                "type": "keyword"
+              },
+              "os": {
+                "type": "keyword"
+              },
+              "browser": {
+                "type": "keyword"
+              }
+            }
+          },
+          "location": {
+            "properties": {
+              "country": {
+                "type": "keyword"
+              },
+              "city": {
+                "type": "keyword"
+              },
+              "coordinates": {
+                "type": "geo_point"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "index_templates": {
+    "logs_template": {
+      "index_patterns": ["logs-*"],
+      "settings": {
+        "number_of_shards": 3,
+        "number_of_replicas": 1,
+        "refresh_interval": "5s"
+      },
+      "mappings": {
+        "_source": {
+          "enabled": true
+        },
+        "properties": {
+          "@timestamp": {
+            "type": "date"
+          }
+        }
+      }
+    },
+    "metrics_template": {
+      "index_patterns": ["metrics-*"],
+      "settings": {
+        "number_of_shards": 2,
+        "number_of_replicas": 1,
+        "refresh_interval": "10s"
+      }
+    }
+  }
+}

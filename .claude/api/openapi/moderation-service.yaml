@@ -1,0 +1,1444 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Moderation Service API
+  description: |
+    Handles content moderation and community safety for the OmniSocial platform including:
+    - Automated content filtering and flagging
+    - User-generated reports and appeals
+    - Moderator tools and workflows
+    - Community guidelines enforcement
+    - Spam detection and prevention
+    - Harmful content identification
+    - Compliance and safety measures
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/moderation/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/moderation/v1
+    description: Staging
+
+paths:
+  /content/scan:
+    post:
+      summary: Scan content for violations
+      description: Scan content for policy violations using automated systems
+      operationId: scanContent
+      tags:
+        - Content Scanning
+      security:
+        - ServiceAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentScanRequest'
+      responses:
+        '200':
+          description: Content scan completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentScanResponse'
+
+  /content/{contentId}/status:
+    get:
+      summary: Get content moderation status
+      description: Retrieve moderation status for specific content
+      operationId: getContentModerationStatus
+      tags:
+        - Content Status
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: contentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Content status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentModerationStatus'
+
+    put:
+      summary: Update content moderation status
+      description: Update moderation status (moderator only)
+      operationId: updateContentModerationStatus
+      tags:
+        - Content Status
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: contentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateModerationStatusRequest'
+      responses:
+        '200':
+          description: Status updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentModerationStatus'
+
+  /reports:
+    get:
+      summary: Get moderation reports
+      description: Retrieve user reports for moderator review
+      operationId: getModerationReports
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filter by report status
+          schema:
+            $ref: '#/components/schemas/ReportStatus'
+        - name: category
+          in: query
+          description: Filter by violation category
+          schema:
+            $ref: '#/components/schemas/ViolationCategory'
+        - name: priority
+          in: query
+          description: Filter by priority level
+          schema:
+            $ref: '#/components/schemas/Priority'
+        - name: assigned_to
+          in: query
+          description: Filter by assigned moderator
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Reports retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportsResponse'
+
+    post:
+      summary: Submit report
+      description: Submit a report about content or user behavior
+      operationId: submitReport
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitReportRequest'
+      responses:
+        '201':
+          description: Report submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+
+  /reports/{reportId}:
+    get:
+      summary: Get report details
+      description: Retrieve detailed information about a specific report
+      operationId: getReportDetails
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Report details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetails'
+
+    put:
+      summary: Update report status
+      description: Update report status and resolution (moderator only)
+      operationId: updateReportStatus
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReportRequest'
+      responses:
+        '200':
+          description: Report updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+
+  /reports/{reportId}/assign:
+    post:
+      summary: Assign report to moderator
+      description: Assign a report to a specific moderator
+      operationId: assignReport
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignReportRequest'
+      responses:
+        '200':
+          description: Report assigned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+
+  /actions:
+    get:
+      summary: Get moderation actions
+      description: Retrieve history of moderation actions
+      operationId: getModerationActions
+      tags:
+        - Actions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: content_id
+          in: query
+          description: Filter by content ID
+          schema:
+            type: string
+            format: uuid
+        - name: user_id
+          in: query
+          description: Filter by affected user ID
+          schema:
+            type: string
+            format: uuid
+        - name: moderator_id
+          in: query
+          description: Filter by moderator ID
+          schema:
+            type: string
+            format: uuid
+        - name: action_type
+          in: query
+          description: Filter by action type
+          schema:
+            $ref: '#/components/schemas/ModerationActionType'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Actions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionsResponse'
+
+    post:
+      summary: Take moderation action
+      description: Execute a moderation action on content or user
+      operationId: takeModerationAction
+      tags:
+        - Actions
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModerationActionRequest'
+      responses:
+        '201':
+          description: Action executed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationAction'
+
+  /appeals:
+    get:
+      summary: Get appeals
+      description: Retrieve appeals submitted by users
+      operationId: getAppeals
+      tags:
+        - Appeals
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filter by appeal status
+          schema:
+            $ref: '#/components/schemas/AppealStatus'
+        - name: user_id
+          in: query
+          description: Filter by user ID (for user's own appeals)
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Appeals retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppealsResponse'
+
+    post:
+      summary: Submit appeal
+      description: Submit an appeal against a moderation action
+      operationId: submitAppeal
+      tags:
+        - Appeals
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAppealRequest'
+      responses:
+        '201':
+          description: Appeal submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appeal'
+
+  /appeals/{appealId}:
+    get:
+      summary: Get appeal details
+      description: Retrieve detailed information about a specific appeal
+      operationId: getAppealDetails
+      tags:
+        - Appeals
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: appealId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Appeal details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppealDetails'
+
+    put:
+      summary: Update appeal status
+      description: Update appeal status and resolution (moderator only)
+      operationId: updateAppealStatus
+      tags:
+        - Appeals
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: appealId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAppealRequest'
+      responses:
+        '200':
+          description: Appeal updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appeal'
+
+  /users/{userId}/violations:
+    get:
+      summary: Get user violation history
+      description: Retrieve violation history for a specific user
+      operationId: getUserViolationHistory
+      tags:
+        - User Safety
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Violation history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserViolationHistory'
+
+  /users/{userId}/suspend:
+    post:
+      summary: Suspend user account
+      description: Suspend a user account (moderator only)
+      operationId: suspendUser
+      tags:
+        - User Safety
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuspendUserRequest'
+      responses:
+        '200':
+          description: User suspended successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSuspension'
+
+  /users/{userId}/unsuspend:
+    post:
+      summary: Unsuspend user account
+      description: Remove suspension from user account (moderator only)
+      operationId: unsuspendUser
+      tags:
+        - User Safety
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnsuspendUserRequest'
+      responses:
+        '200':
+          description: User unsuspended successfully
+
+  /queue:
+    get:
+      summary: Get moderation queue
+      description: Retrieve pending items in moderation queue
+      operationId: getModerationQueue
+      tags:
+        - Queue Management
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: queue_type
+          in: query
+          description: Type of moderation queue
+          schema:
+            type: string
+            enum: [reports, content_review, appeals, escalations]
+            default: reports
+        - name: priority
+          in: query
+          description: Filter by priority
+          schema:
+            $ref: '#/components/schemas/Priority'
+        - name: assigned_to_me
+          in: query
+          description: Show only items assigned to current moderator
+          schema:
+            type: boolean
+            default: false
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Queue items retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationQueueResponse'
+
+  /analytics:
+    get:
+      summary: Get moderation analytics
+      description: Retrieve analytics about moderation activities
+      operationId: getModerationAnalytics
+      tags:
+        - Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          description: Analytics period
+          schema:
+            type: string
+            enum: [day, week, month, quarter]
+            default: week
+        - name: metric_type
+          in: query
+          description: Type of metrics to include
+          schema:
+            type: string
+            enum: [reports, actions, appeals, violations, all]
+            default: all
+      responses:
+        '200':
+          description: Analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationAnalytics'
+
+  /keywords:
+    get:
+      summary: Get blocked keywords
+      description: Retrieve list of blocked keywords and phrases
+      operationId: getBlockedKeywords
+      tags:
+        - Content Filtering
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          description: Filter by category
+          schema:
+            type: string
+            enum: [profanity, hate_speech, spam, violence, adult_content]
+        - name: language
+          in: query
+          description: Filter by language
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Keywords retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeywordsResponse'
+
+    post:
+      summary: Add blocked keyword
+      description: Add a new keyword or phrase to the block list (admin only)
+      operationId: addBlockedKeyword
+      tags:
+        - Content Filtering
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddKeywordRequest'
+      responses:
+        '201':
+          description: Keyword added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockedKeyword'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ServiceAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Service-to-service authentication
+
+  schemas:
+    ViolationCategory:
+      type: string
+      enum: [hate_speech, harassment, spam, nudity, violence, copyright, misinformation, impersonation, illegal_content, self_harm, other]
+
+    ReportStatus:
+      type: string
+      enum: [pending, in_review, resolved, dismissed, escalated]
+
+    AppealStatus:
+      type: string
+      enum: [pending, in_review, approved, denied]
+
+    Priority:
+      type: string
+      enum: [low, medium, high, critical]
+
+    ModerationActionType:
+      type: string
+      enum: [hide_content, remove_content, add_warning, restrict_user, suspend_user, ban_user, restore_content, remove_warning]
+
+    ContentScanRequest:
+      type: object
+      required:
+        - contentId
+        - contentType
+        - content
+      properties:
+        contentId:
+          type: string
+          format: uuid
+        contentType:
+          type: string
+          enum: [post, video, comment, message, profile]
+        content:
+          type: string
+          description: Text content to scan
+        mediaUrls:
+          type: array
+          items:
+            type: string
+            format: uri
+        authorId:
+          type: string
+          format: uuid
+        metadata:
+          type: object
+          description: Additional context for scanning
+
+    ContentScanResponse:
+      type: object
+      properties:
+        scanId:
+          type: string
+          format: uuid
+        contentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [approved, flagged, blocked]
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetectedViolation'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomatedAction'
+        scannedAt:
+          type: string
+          format: date-time
+
+    DetectedViolation:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/ViolationCategory'
+        severity:
+          type: string
+          enum: [low, medium, high]
+        confidence:
+          type: number
+          format: float
+        description:
+          type: string
+        evidence:
+          type: object
+          description: Evidence supporting the detection
+
+    AutomatedAction:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [hide, flag_for_review, auto_remove, add_warning]
+        reason:
+          type: string
+        confidence:
+          type: number
+          format: float
+
+    ContentModerationStatus:
+      type: object
+      properties:
+        contentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [approved, pending_review, hidden, removed]
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetectedViolation'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationAction'
+        lastReviewed:
+          type: string
+          format: date-time
+        reviewedBy:
+          type: string
+          format: uuid
+
+    UpdateModerationStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [approved, hidden, removed]
+        reason:
+          type: string
+          maxLength: 500
+        violationCategory:
+          $ref: '#/components/schemas/ViolationCategory'
+        notifyUser:
+          type: boolean
+          default: true
+
+    Report:
+      type: object
+      properties:
+        reportId:
+          type: string
+          format: uuid
+        reporterId:
+          type: string
+          format: uuid
+        reporter:
+          $ref: '#/components/schemas/UserSummary'
+        contentId:
+          type: string
+          format: uuid
+        reportedUserId:
+          type: string
+          format: uuid
+        reportedUser:
+          $ref: '#/components/schemas/UserSummary'
+        category:
+          $ref: '#/components/schemas/ViolationCategory'
+        description:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        priority:
+          $ref: '#/components/schemas/Priority'
+        assignedTo:
+          type: string
+          format: uuid
+        assignedModerator:
+          $ref: '#/components/schemas/UserSummary'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+
+    UserSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        avatar:
+          type: string
+          format: uri
+
+    Evidence:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [screenshot, url, text, video]
+        content:
+          type: string
+        description:
+          type: string
+
+    SubmitReportRequest:
+      type: object
+      required:
+        - category
+        - description
+      properties:
+        contentId:
+          type: string
+          format: uuid
+        reportedUserId:
+          type: string
+          format: uuid
+        category:
+          $ref: '#/components/schemas/ViolationCategory'
+        description:
+          type: string
+          maxLength: 1000
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+
+    ReportDetails:
+      allOf:
+        - $ref: '#/components/schemas/Report'
+        - type: object
+          properties:
+            content:
+              type: object
+              description: Content being reported (if available)
+            relatedReports:
+              type: array
+              items:
+                $ref: '#/components/schemas/Report'
+            actions:
+              type: array
+              items:
+                $ref: '#/components/schemas/ModerationAction'
+            notes:
+              type: array
+              items:
+                $ref: '#/components/schemas/ModeratorNote'
+
+    UpdateReportRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        priority:
+          $ref: '#/components/schemas/Priority'
+        resolution:
+          type: string
+          maxLength: 1000
+        notes:
+          type: string
+          maxLength: 1000
+
+    AssignReportRequest:
+      type: object
+      required:
+        - moderatorId
+      properties:
+        moderatorId:
+          type: string
+          format: uuid
+
+    ReportsResponse:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report'
+        totalCount:
+          type: integer
+        summary:
+          type: object
+          properties:
+            pending:
+              type: integer
+            inReview:
+              type: integer
+            resolved:
+              type: integer
+            dismissed:
+              type: integer
+
+    ModerationAction:
+      type: object
+      properties:
+        actionId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ModerationActionType'
+        contentId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        moderatorId:
+          type: string
+          format: uuid
+        moderator:
+          $ref: '#/components/schemas/UserSummary'
+        reason:
+          type: string
+        details:
+          type: object
+          description: Action-specific details
+        status:
+          type: string
+          enum: [active, reversed, expired]
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+
+    ModerationActionRequest:
+      type: object
+      required:
+        - type
+        - reason
+      properties:
+        type:
+          $ref: '#/components/schemas/ModerationActionType'
+        contentId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 500
+        duration:
+          type: string
+          description: Duration for temporary actions (e.g., "7d", "30d")
+        notifyUser:
+          type: boolean
+          default: true
+        details:
+          type: object
+
+    ActionsResponse:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationAction'
+        totalCount:
+          type: integer
+
+    Appeal:
+      type: object
+      properties:
+        appealId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        actionId:
+          type: string
+          format: uuid
+        originalAction:
+          $ref: '#/components/schemas/ModerationAction'
+        reason:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+        status:
+          $ref: '#/components/schemas/AppealStatus'
+        reviewedBy:
+          type: string
+          format: uuid
+        reviewedByModerator:
+          $ref: '#/components/schemas/UserSummary'
+        resolution:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+
+    SubmitAppealRequest:
+      type: object
+      required:
+        - actionId
+        - reason
+      properties:
+        actionId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 1000
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+
+    AppealDetails:
+      allOf:
+        - $ref: '#/components/schemas/Appeal'
+        - type: object
+          properties:
+            reviewHistory:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReviewAction'
+
+    ReviewAction:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [approved, denied, needs_more_info]
+        moderatorId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    UpdateAppealRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/AppealStatus'
+        resolution:
+          type: string
+          maxLength: 1000
+        restoreContent:
+          type: boolean
+          default: false
+
+    AppealsResponse:
+      type: object
+      properties:
+        appeals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Appeal'
+        totalCount:
+          type: integer
+
+    UserViolationHistory:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        violations:
+          type: array
+          items:
+            type: object
+            properties:
+              violationId:
+                type: string
+                format: uuid
+              category:
+                $ref: '#/components/schemas/ViolationCategory'
+              severity:
+                type: string
+                enum: [minor, moderate, severe]
+              action:
+                $ref: '#/components/schemas/ModerationActionType'
+              createdAt:
+                type: string
+                format: date-time
+              status:
+                type: string
+                enum: [active, resolved, appealed]
+        riskScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        accountStatus:
+          type: string
+          enum: [good_standing, warned, restricted, suspended, banned]
+        summary:
+          type: object
+          properties:
+            totalViolations:
+              type: integer
+            activeWarnings:
+              type: integer
+            suspensions:
+              type: integer
+
+    SuspendUserRequest:
+      type: object
+      required:
+        - reason
+        - duration
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+        duration:
+          type: string
+          description: Suspension duration (e.g., "7d", "30d", "permanent")
+        violationCategory:
+          $ref: '#/components/schemas/ViolationCategory'
+        notifyUser:
+          type: boolean
+          default: true
+
+    UnsuspendUserRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+
+    UserSuspension:
+      type: object
+      properties:
+        suspensionId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        duration:
+          type: string
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [active, lifted, expired]
+
+    ModerationQueueResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueItem'
+        totalCount:
+          type: integer
+        summary:
+          type: object
+          properties:
+            highPriority:
+              type: integer
+            mediumPriority:
+              type: integer
+            lowPriority:
+              type: integer
+            assignedToMe:
+              type: integer
+
+    QueueItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [report, content_review, appeal, escalation]
+        priority:
+          $ref: '#/components/schemas/Priority'
+        assignedTo:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        estimatedTime:
+          type: integer
+          description: Estimated time to resolve in minutes
+
+    ModeratorNote:
+      type: object
+      properties:
+        noteId:
+          type: string
+          format: uuid
+        moderatorId:
+          type: string
+          format: uuid
+        moderator:
+          $ref: '#/components/schemas/UserSummary'
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ModerationAnalytics:
+      type: object
+      properties:
+        period:
+          type: string
+        summary:
+          type: object
+          properties:
+            totalReports:
+              type: integer
+            resolvedReports:
+              type: integer
+            averageResolutionTime:
+              type: number
+              format: float
+            actionsTaken:
+              type: integer
+            appealsReceived:
+              type: integer
+        categories:
+          type: object
+          additionalProperties:
+            type: integer
+        trends:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              reports:
+                type: integer
+              actions:
+                type: integer
+        moderatorPerformance:
+          type: array
+          items:
+            type: object
+            properties:
+              moderatorId:
+                type: string
+                format: uuid
+              reportsHandled:
+                type: integer
+              averageResolutionTime:
+                type: number
+                format: float
+              accuracy:
+                type: number
+                format: float
+
+    BlockedKeyword:
+      type: object
+      properties:
+        keywordId:
+          type: string
+          format: uuid
+        keyword:
+          type: string
+        category:
+          type: string
+          enum: [profanity, hate_speech, spam, violence, adult_content]
+        language:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high]
+        action:
+          type: string
+          enum: [flag, hide, remove]
+        regex:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    KeywordsResponse:
+      type: object
+      properties:
+        keywords:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlockedKeyword'
+        totalCount:
+          type: integer
+
+    AddKeywordRequest:
+      type: object
+      required:
+        - keyword
+        - category
+        - action
+      properties:
+        keyword:
+          type: string
+          maxLength: 100
+        category:
+          type: string
+          enum: [profanity, hate_speech, spam, violence, adult_content]
+        language:
+          type: string
+          default: "en"
+        severity:
+          type: string
+          enum: [low, medium, high]
+          default: medium
+        action:
+          type: string
+          enum: [flag, hide, remove]
+        regex:
+          type: boolean
+          default: false
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

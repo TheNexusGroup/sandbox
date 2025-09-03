@@ -1,0 +1,537 @@
+# OmniSocial API Security Policies
+# Comprehensive security framework for all API endpoints and services
+
+version: "1.0.0"
+title: "OmniSocial API Security Framework"
+lastUpdated: "2024-01-15"
+
+# ===== AUTHENTICATION & AUTHORIZATION =====
+
+authentication:
+  methods:
+    oauth2:
+      description: "Primary authentication method for public APIs"
+      flows:
+        authorization_code:
+          enabled: true
+          pkce_required: true
+          redirect_uris: 
+            - "https://*.omnisocial.com/*"
+            - "omnisocial://oauth/callback"
+            - "http://localhost:*" # Development only
+        client_credentials:
+          enabled: true
+          use_case: "Service-to-service communication"
+        refresh_token:
+          enabled: true
+          rotation: true
+          expiry: "30 days"
+      scopes:
+        - "read:profile"
+        - "write:profile" 
+        - "read:posts"
+        - "write:posts"
+        - "read:messages"
+        - "write:messages"
+        - "read:notifications"
+        - "admin:users"
+        - "admin:content"
+      token_format: "JWT"
+      
+    jwt:
+      description: "JSON Web Tokens for stateless authentication"
+      algorithm: "RS256"
+      key_rotation: "30 days"
+      claims:
+        required:
+          - "sub" # Subject (user ID)
+          - "iat" # Issued at
+          - "exp" # Expiration
+          - "aud" # Audience
+          - "iss" # Issuer
+        optional:
+          - "scope" # Permission scopes
+          - "role" # User role
+          - "profile_mode" # Active profile mode
+      expiry:
+        access_token: "15 minutes"
+        refresh_token: "30 days"
+        
+    service_tokens:
+      description: "Service-to-service authentication"
+      method: "mTLS + JWT"
+      certificate_validation: true
+      token_expiry: "1 hour"
+      
+    api_keys:
+      description: "Legacy authentication (deprecated)"
+      status: "deprecated"
+      sunset_date: "2024-12-31"
+      rate_limit: "1000/hour"
+
+authorization:
+  model: "RBAC" # Role-Based Access Control
+  
+  roles:
+    user:
+      description: "Regular platform user"
+      permissions:
+        - "read:own_profile"
+        - "write:own_profile"
+        - "read:public_content"
+        - "write:own_content"
+        - "read:own_messages"
+        - "write:messages"
+        
+    creator:
+      description: "Content creator with monetization"
+      inherits: ["user"]
+      permissions:
+        - "manage:own_channel"
+        - "access:analytics"
+        - "manage:subscriptions"
+        
+    moderator:
+      description: "Community moderator"
+      inherits: ["user"]
+      permissions:
+        - "moderate:content"
+        - "moderate:users"
+        - "read:reports"
+        
+    admin:
+      description: "Platform administrator"
+      inherits: ["moderator"]
+      permissions:
+        - "manage:users"
+        - "manage:content"
+        - "access:system_analytics"
+        - "manage:platform_settings"
+        
+    service:
+      description: "Internal service account"
+      permissions:
+        - "service:*"
+        
+  permission_checking:
+    method: "scope-based"
+    enforcement_points:
+      - "api_gateway"
+      - "service_layer"
+      - "data_layer"
+
+# ===== RATE LIMITING =====
+
+rate_limiting:
+  strategy: "sliding_window"
+  storage: "redis_cluster"
+  
+  global_limits:
+    per_ip:
+      - window: "1 minute"
+        requests: 100
+      - window: "1 hour" 
+        requests: 5000
+      - window: "1 day"
+        requests: 50000
+        
+  user_limits:
+    authenticated:
+      - window: "1 minute"
+        requests: 300
+      - window: "1 hour"
+        requests: 15000
+        
+    premium:
+      - window: "1 minute"
+        requests: 600
+      - window: "1 hour"
+        requests: 30000
+        
+  service_limits:
+    user_service:
+      "/auth/login":
+        - window: "15 minutes"
+          requests: 5
+          per: "ip_address"
+      "/auth/register":
+        - window: "1 hour"
+          requests: 3
+          per: "ip_address"
+      "/profiles/search":
+        - window: "1 minute"
+          requests: 20
+          per: "user"
+          
+    content_service:
+      "/posts":
+        - window: "1 minute"
+          requests: 30
+          per: "user"
+      "/posts/{id}/reactions":
+        - window: "1 minute"  
+          requests: 60
+          per: "user"
+      "/videos/upload":
+        - window: "1 hour"
+          requests: 10
+          per: "user"
+          
+    messaging_service:
+      "/messages":
+        - window: "1 minute"
+          requests: 60
+          per: "user"
+      "/conversations":
+        - window: "1 minute"
+          requests: 20
+          per: "user"
+          
+    media_service:
+      "/upload/*":
+        - window: "1 hour"
+          requests: 100
+          per: "user"
+        - window: "1 day"
+          requests: 1000
+          per: "user"
+          
+  bypass_conditions:
+    - role: "admin"
+    - service_account: true
+    - ip_whitelist: ["10.0.0.0/8", "172.16.0.0/12"]
+    
+  response_headers:
+    - "X-RateLimit-Limit"
+    - "X-RateLimit-Remaining" 
+    - "X-RateLimit-Reset"
+    - "Retry-After"
+
+# ===== INPUT VALIDATION =====
+
+input_validation:
+  strategy: "fail_fast"
+  
+  global_rules:
+    string_limits:
+      max_length: 10000
+      encoding: "utf-8"
+      sanitization: true
+      
+    numeric_limits:
+      max_integer: 9223372036854775807  # 64-bit signed int max
+      max_float: 1.7976931348623157e+308
+      
+    array_limits:
+      max_items: 1000
+      
+    file_limits:
+      max_size: "100MB"
+      allowed_types:
+        - "image/jpeg"
+        - "image/png"
+        - "image/webp"
+        - "video/mp4"
+        - "video/webm"
+        - "audio/mpeg"
+        - "audio/wav"
+        
+  content_filtering:
+    enabled: true
+    methods:
+      - "profanity_filter"
+      - "spam_detection"
+      - "malicious_content_scan"
+      - "personal_info_detection"
+      
+  sql_injection:
+    prevention: "parameterized_queries"
+    scanning: true
+    
+  xss_prevention:
+    input_sanitization: true
+    output_encoding: true
+    csp_headers: true
+    
+  file_upload:
+    virus_scanning: true
+    content_type_validation: true
+    filename_sanitization: true
+    storage_sandboxing: true
+
+# ===== ENCRYPTION & DATA PROTECTION =====
+
+encryption:
+  in_transit:
+    min_tls_version: "1.2"
+    preferred_tls_version: "1.3"
+    cipher_suites:
+      - "TLS_AES_256_GCM_SHA384"
+      - "TLS_CHACHA20_POLY1305_SHA256"
+      - "TLS_AES_128_GCM_SHA256"
+    hsts_enabled: true
+    certificate_pinning: true
+    
+  in_storage:
+    algorithm: "AES-256-GCM"
+    key_management: "HSM" # Hardware Security Module
+    key_rotation: "90 days"
+    
+    sensitive_fields:
+      - "email"
+      - "phone_number"
+      - "private_messages"
+      - "payment_info"
+      - "personal_documents"
+      
+  message_encryption:
+    method: "E2EE" # End-to-End Encryption
+    protocol: "Signal Protocol"
+    key_exchange: "X25519"
+    forward_secrecy: true
+
+# ===== API SECURITY HEADERS =====
+
+security_headers:
+  mandatory:
+    - name: "Strict-Transport-Security"
+      value: "max-age=31536000; includeSubDomains; preload"
+    - name: "X-Content-Type-Options"
+      value: "nosniff"
+    - name: "X-Frame-Options"
+      value: "DENY"
+    - name: "X-XSS-Protection" 
+      value: "1; mode=block"
+    - name: "Content-Security-Policy"
+      value: "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'"
+    - name: "Referrer-Policy"
+      value: "strict-origin-when-cross-origin"
+    - name: "Permissions-Policy"
+      value: "geolocation=(), microphone=(), camera=()"
+      
+  custom:
+    - name: "X-API-Version"
+      value: "{version}"
+    - name: "X-Request-ID"
+      value: "{request_id}"
+    - name: "X-Response-Time"
+      value: "{response_time}ms"
+
+# ===== CORS CONFIGURATION =====
+
+cors:
+  enabled: true
+  
+  allowed_origins:
+    - "https://omnisocial.com"
+    - "https://*.omnisocial.com"
+    - "https://localhost:3000" # Development
+    - "omnisocial://*" # Mobile apps
+    
+  allowed_methods:
+    - "GET"
+    - "POST" 
+    - "PUT"
+    - "PATCH"
+    - "DELETE"
+    - "OPTIONS"
+    
+  allowed_headers:
+    - "Authorization"
+    - "Content-Type"
+    - "X-Requested-With"
+    - "X-API-Version"
+    - "Accept"
+    - "Origin"
+    
+  exposed_headers:
+    - "X-Total-Count"
+    - "X-RateLimit-*"
+    - "Location"
+    - "ETag"
+    
+  credentials: true
+  max_age: 86400 # 24 hours
+
+# ===== MONITORING & LOGGING =====
+
+security_monitoring:
+  logging:
+    level: "INFO"
+    format: "structured_json"
+    retention: "2 years"
+    
+    events:
+      authentication:
+        - "login_success"
+        - "login_failure"
+        - "token_refresh"
+        - "logout"
+        - "password_reset"
+        
+      authorization:
+        - "permission_granted"
+        - "permission_denied"
+        - "role_change"
+        - "scope_change"
+        
+      suspicious_activity:
+        - "multiple_failed_logins"
+        - "unusual_location_access"
+        - "rate_limit_exceeded"
+        - "invalid_token_usage"
+        - "privilege_escalation_attempt"
+        
+      data_access:
+        - "sensitive_data_access"
+        - "bulk_data_export"
+        - "admin_action"
+        - "service_account_usage"
+        
+  alerting:
+    thresholds:
+      failed_login_attempts:
+        count: 5
+        window: "5 minutes"
+        action: "temporary_lockout"
+        
+      rate_limit_violations:
+        count: 10
+        window: "1 minute"
+        action: "ip_temporary_ban"
+        
+      permission_denials:
+        count: 20
+        window: "5 minutes"
+        action: "account_review"
+        
+    destinations:
+      - "security_team_slack"
+      - "siem_system"
+      - "incident_management"
+
+# ===== VULNERABILITY MANAGEMENT =====
+
+vulnerability_management:
+  scanning:
+    frequency: "continuous"
+    tools:
+      - "static_analysis"
+      - "dynamic_analysis" 
+      - "dependency_scanning"
+      - "container_scanning"
+      
+  disclosure:
+    policy: "responsible_disclosure"
+    bug_bounty: true
+    response_time:
+      critical: "24 hours"
+      high: "72 hours"
+      medium: "7 days"
+      low: "30 days"
+      
+  patching:
+    critical_vulnerabilities: "24 hours"
+    high_vulnerabilities: "7 days"
+    medium_vulnerabilities: "30 days"
+    low_vulnerabilities: "90 days"
+
+# ===== INCIDENT RESPONSE =====
+
+incident_response:
+  classification:
+    severity_1: # Critical
+      description: "Data breach, service completely down"
+      response_time: "15 minutes"
+      escalation: "immediate"
+      
+    severity_2: # High
+      description: "Security vulnerability being exploited"
+      response_time: "1 hour"
+      escalation: "2 hours"
+      
+    severity_3: # Medium
+      description: "Degraded security controls"
+      response_time: "4 hours"
+      escalation: "8 hours"
+      
+    severity_4: # Low
+      description: "Minor security issue"
+      response_time: "24 hours"
+      escalation: "72 hours"
+      
+  response_team:
+    - security_engineer
+    - platform_engineer
+    - legal_counsel
+    - communications_lead
+    - executive_sponsor
+    
+  communication:
+    internal:
+      - slack_incident_channel
+      - email_notifications
+      - status_page_update
+      
+    external:
+      - user_notification
+      - partner_notification
+      - regulatory_reporting
+      - public_disclosure
+
+# ===== COMPLIANCE & AUDITING =====
+
+compliance:
+  frameworks:
+    gdpr:
+      enabled: true
+      data_retention: "as_per_policy"
+      right_to_deletion: true
+      consent_management: true
+      
+    ccpa:
+      enabled: true
+      privacy_rights: true
+      opt_out_mechanism: true
+      
+    sox:
+      enabled: true
+      financial_controls: true
+      audit_logging: true
+      
+    iso27001:
+      enabled: true
+      security_controls: true
+      risk_management: true
+      
+  auditing:
+    frequency: "quarterly"
+    scope: "all_services"
+    retention: "7 years"
+    
+    audit_trail:
+      immutable: true
+      encrypted: true
+      digitally_signed: true
+      
+# ===== TESTING & VALIDATION =====
+
+security_testing:
+  automated:
+    frequency: "every_deployment"
+    tests:
+      - "authentication_bypass"
+      - "authorization_bypass" 
+      - "injection_attacks"
+      - "xss_attacks"
+      - "csrf_attacks"
+      - "rate_limit_bypass"
+      
+  manual:
+    frequency: "monthly"
+    scope: "critical_endpoints"
+    
+  penetration_testing:
+    frequency: "quarterly"
+    scope: "full_application"
+    external_vendor: true

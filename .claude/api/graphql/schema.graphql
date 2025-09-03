@@ -1,0 +1,1044 @@
+# OmniSocial Unified GraphQL Schema
+# This schema provides a unified interface across all microservices using Apollo Federation
+
+directive @key(fields: String!) on OBJECT | INTERFACE
+directive @requires(fields: String!) on FIELD_DEFINITION
+directive @provides(fields: String!) on FIELD_DEFINITION
+directive @external on FIELD_DEFINITION
+
+scalar DateTime
+scalar UUID
+scalar JSON
+scalar Upload
+
+# ===== ENUMS =====
+
+enum ProfileMode {
+  PERSONAL
+  PROFESSIONAL
+  CREATOR
+}
+
+enum ContentType {
+  TEXT
+  IMAGE
+  VIDEO
+  ARTICLE
+  STORY
+  LIVE_STREAM
+  POLL
+  EVENT
+}
+
+enum RelationshipType {
+  FRIEND
+  FOLLOWER
+  FOLLOWING
+  CONNECTION
+  BLOCKED
+  COMMUNITY_MEMBER
+}
+
+enum RelationshipStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  FILE
+  SYSTEM
+  CALL
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  AUDIO
+  DOCUMENT
+}
+
+enum NotificationType {
+  LIKE
+  COMMENT
+  MENTION
+  FOLLOW
+  MESSAGE
+  LIVE_STREAM
+  SYSTEM
+}
+
+# ===== INTERFACES =====
+
+interface Node {
+  id: ID!
+}
+
+interface Timestamped {
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+interface Engageable {
+  likesCount: Int!
+  commentsCount: Int!
+  sharesCount: Int!
+  viewsCount: Int!
+}
+
+# ===== USER SERVICE TYPES =====
+
+type User implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  username: String!
+  email: String
+  displayName: String!
+  bio: String
+  avatar: MediaFile
+  coverImage: MediaFile
+  location: String
+  website: String
+  birthDate: DateTime
+  isVerified: Boolean!
+  activeMode: ProfileMode!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Profile modes
+  personalProfile: PersonalProfile
+  professionalProfile: ProfessionalProfile
+  creatorProfile: CreatorProfile
+  
+  # Stats
+  stats: UserStats!
+  
+  # Relationships (from Social Graph Service)
+  followers(first: Int, after: String): FollowerConnection!
+  following(first: Int, after: String): FollowingConnection!
+  friends(first: Int, after: String): FriendConnection!
+  connections(first: Int, after: String): ConnectionConnection!
+  
+  # Content (from Content Service)
+  posts(first: Int, after: String, contentType: ContentType): PostConnection!
+  videos(first: Int, after: String): VideoConnection!
+  stories(first: Int, after: String): StoryConnection!
+  
+  # Conversations (from Messaging Service)
+  conversations(first: Int, after: String): ConversationConnection!
+  
+  # Notifications (from Notification Service)
+  notifications(first: Int, after: String, unreadOnly: Boolean): NotificationConnection!
+}
+
+type PersonalProfile {
+  interests: [String!]!
+  relationshipStatus: String
+  hometown: String
+  currentCity: String
+}
+
+type ProfessionalProfile {
+  currentPosition: String
+  company: String
+  industry: String
+  experience: [WorkExperience!]!
+  education: [Education!]!
+  skills: [String!]!
+  certifications: [Certification!]!
+  openToWork: Boolean!
+}
+
+type CreatorProfile {
+  contentCategories: [String!]!
+  monetizationEnabled: Boolean!
+  subscriptionTiers: [SubscriptionTier!]!
+  socialLinks: JSON
+  creatorStats: CreatorStats!
+}
+
+type WorkExperience {
+  company: String!
+  position: String!
+  startDate: DateTime!
+  endDate: DateTime
+  current: Boolean!
+  description: String
+  location: String
+}
+
+type Education {
+  institution: String!
+  degree: String!
+  fieldOfStudy: String!
+  startYear: Int!
+  endYear: Int
+  grade: String
+}
+
+type Certification {
+  name: String!
+  issuer: String!
+  issueDate: DateTime!
+  expiryDate: DateTime
+  credentialId: String
+  credentialUrl: String
+}
+
+type SubscriptionTier {
+  id: ID!
+  name: String!
+  description: String!
+  price: Float!
+  currency: String!
+  benefits: [String!]!
+}
+
+type UserStats {
+  postsCount: Int!
+  followersCount: Int!
+  followingCount: Int!
+  connectionsCount: Int!
+  videosCount: Int!
+  likesReceived: Int!
+}
+
+type CreatorStats {
+  totalViews: Int!
+  monthlyViews: Int!
+  subscribersCount: Int!
+  totalRevenue: Float!
+  averageEngagement: Float!
+}
+
+# ===== CONTENT SERVICE TYPES =====
+
+type Post implements Node & Timestamped & Engageable @key(fields: "id") {
+  id: ID!
+  author: User!
+  contentType: ContentType!
+  title: String
+  content: String!
+  mediaAttachments: [MediaFile!]!
+  visibility: Visibility!
+  tags: [String!]!
+  location: Location
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  scheduledAt: DateTime
+  
+  # Engagement
+  likesCount: Int!
+  commentsCount: Int!
+  sharesCount: Int!
+  viewsCount: Int!
+  
+  # Reactions and comments
+  reactions(first: Int, after: String): ReactionConnection!
+  comments(first: Int, after: String): CommentConnection!
+  
+  # User's interaction with this post
+  isLiked: Boolean!
+  userReaction: ReactionType
+}
+
+type Video implements Node & Timestamped & Engageable @key(fields: "id") {
+  id: ID!
+  author: User!
+  title: String!
+  description: String
+  format: VideoFormat!
+  duration: Int!
+  thumbnailUrl: String
+  videoUrl: String!
+  playbackUrls: JSON!
+  tags: [String!]!
+  visibility: Visibility!
+  isProcessing: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  publishedAt: DateTime
+  
+  # Engagement
+  likesCount: Int!
+  commentsCount: Int!
+  sharesCount: Int!
+  viewsCount: Int!
+  
+  # Video-specific metrics
+  averageWatchTime: Float!
+  completionRate: Float!
+  
+  # Comments and reactions
+  comments(first: Int, after: String): CommentConnection!
+  reactions(first: Int, after: String): ReactionConnection!
+}
+
+type Story implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  author: User!
+  mediaAttachment: MediaFile
+  text: String
+  backgroundColor: String
+  visibility: Visibility!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  expiresAt: DateTime!
+  viewsCount: Int!
+  isActive: Boolean!
+  
+  # User's interaction with this story
+  hasViewed: Boolean!
+}
+
+type Comment implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  post: Post
+  video: Video
+  author: User!
+  content: String!
+  parentComment: Comment
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Engagement
+  likesCount: Int!
+  repliesCount: Int!
+  
+  # Replies
+  replies(first: Int, after: String): CommentConnection!
+  
+  # User's interaction
+  isLiked: Boolean!
+}
+
+type Reaction implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  user: User!
+  post: Post
+  video: Video
+  comment: Comment
+  type: ReactionType!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+enum ReactionType {
+  LIKE
+  LOVE
+  LAUGH
+  WOW
+  SAD
+  ANGRY
+  CELEBRATE
+  INSIGHTFUL
+}
+
+enum VideoFormat {
+  SHORT_FORM
+  LONG_FORM
+  LIVE
+}
+
+enum Visibility {
+  PUBLIC
+  FRIENDS
+  CONNECTIONS
+  PRIVATE
+}
+
+type Location {
+  name: String!
+  latitude: Float
+  longitude: Float
+  city: String
+  country: String
+}
+
+# ===== MEDIA SERVICE TYPES =====
+
+type MediaFile implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  owner: User!
+  filename: String!
+  title: String
+  description: String
+  mediaType: MediaType!
+  mimeType: String!
+  size: Int!
+  visibility: Visibility!
+  tags: [String!]!
+  originalUrl: String!
+  thumbnailUrl: String
+  processingStatus: ProcessingStatus!
+  metadata: MediaMetadata
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Variants (different sizes/qualities)
+  variants: [MediaVariant!]!
+}
+
+type MediaVariant {
+  id: ID!
+  type: String!
+  url: String!
+  format: String!
+  quality: String!
+  width: Int
+  height: Int
+  size: Int!
+}
+
+type MediaMetadata {
+  width: Int
+  height: Int
+  duration: Float
+  bitrate: Int
+  codec: String
+  frameRate: Float
+  colorSpace: String
+  hasAudio: Boolean
+  exif: JSON
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+# ===== SOCIAL GRAPH SERVICE TYPES =====
+
+type Relationship implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  fromUser: User!
+  toUser: User!
+  type: RelationshipType!
+  status: RelationshipStatus!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  metadata: JSON
+  mutualConnections: Int!
+}
+
+# ===== MESSAGING SERVICE TYPES =====
+
+type Conversation implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  type: ConversationType!
+  title: String
+  description: String
+  avatar: String
+  isEncrypted: Boolean!
+  createdBy: User!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Messages
+  messages(first: Int, after: String, before: String): MessageConnection!
+  lastMessage: Message
+  
+  # Participants
+  participants: [ConversationParticipant!]!
+  participantCount: Int!
+  
+  # User-specific data
+  unreadCount: Int!
+}
+
+type Message implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  conversation: Conversation!
+  sender: User!
+  type: MessageType!
+  content: String!
+  attachments: [MessageAttachment!]!
+  replyTo: Message
+  threadRoot: Message
+  isEdited: Boolean!
+  isDeleted: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Thread
+  threadCount: Int!
+  threadReplies(first: Int, after: String): MessageConnection!
+  
+  # Reactions
+  reactions: JSON!
+  
+  # Read status
+  readBy: [MessageRead!]!
+}
+
+type MessageAttachment {
+  id: ID!
+  type: String!
+  name: String!
+  url: String!
+  thumbnailUrl: String
+  size: Int!
+  mimeType: String!
+}
+
+type MessageRead {
+  user: User!
+  readAt: DateTime!
+}
+
+type ConversationParticipant {
+  user: User!
+  role: ConversationRole!
+  joinedAt: DateTime!
+  permissions: [String!]!
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+  CHANNEL
+}
+
+enum ConversationRole {
+  OWNER
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+# ===== NOTIFICATION SERVICE TYPES =====
+
+type Notification implements Node & Timestamped @key(fields: "id") {
+  id: ID!
+  recipient: User!
+  type: NotificationType!
+  title: String!
+  message: String!
+  data: JSON
+  isRead: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Related entities
+  actor: User
+  post: Post
+  video: Video
+  comment: Comment
+  conversation: Conversation
+}
+
+# ===== FEED SERVICE TYPES =====
+
+type Feed {
+  posts: [Post!]!
+  videos: [Video!]!
+  stories: [Story!]!
+  hasMore: Boolean!
+  cursor: String
+}
+
+# ===== ANALYTICS SERVICE TYPES =====
+
+type Analytics {
+  period: String!
+  metrics: AnalyticsMetrics!
+  demographics: AnalyticsDemographics!
+  timeline: [AnalyticsDataPoint!]!
+}
+
+type AnalyticsMetrics {
+  views: Int!
+  uniqueViews: Int!
+  engagement: Float!
+  likes: Int!
+  comments: Int!
+  shares: Int!
+}
+
+type AnalyticsDemographics {
+  countries: JSON!
+  devices: JSON!
+  ageGroups: JSON!
+  interests: JSON!
+}
+
+type AnalyticsDataPoint {
+  timestamp: DateTime!
+  views: Int!
+  engagement: Float!
+}
+
+# ===== CONNECTION TYPES =====
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type PostConnection {
+  edges: [PostEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PostEdge {
+  cursor: String!
+  node: Post!
+}
+
+type VideoConnection {
+  edges: [VideoEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type VideoEdge {
+  cursor: String!
+  node: Video!
+}
+
+type StoryConnection {
+  edges: [StoryEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type StoryEdge {
+  cursor: String!
+  node: Story!
+}
+
+type CommentConnection {
+  edges: [CommentEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type CommentEdge {
+  cursor: String!
+  node: Comment!
+}
+
+type ReactionConnection {
+  edges: [ReactionEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ReactionEdge {
+  cursor: String!
+  node: Reaction!
+}
+
+type FollowerConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type FollowingConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type FriendConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ConnectionConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type UserEdge {
+  cursor: String!
+  node: User!
+}
+
+type ConversationConnection {
+  edges: [ConversationEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ConversationEdge {
+  cursor: String!
+  node: Conversation!
+}
+
+type MessageConnection {
+  edges: [MessageEdge!]!
+  pageInfo: PageInfo!
+  hasMore: Boolean!
+}
+
+type MessageEdge {
+  cursor: String!
+  node: Message!
+}
+
+type NotificationConnection {
+  edges: [NotificationEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+  unreadCount: Int!
+}
+
+type NotificationEdge {
+  cursor: String!
+  node: Notification!
+}
+
+# ===== ROOT QUERY TYPE =====
+
+type Query {
+  # Current user
+  me: User
+  
+  # User queries
+  user(id: ID!): User
+  users(query: String, first: Int, after: String): UserConnection
+  
+  # Content queries
+  post(id: ID!): Post
+  posts(first: Int, after: String, contentType: ContentType, authorId: ID): PostConnection!
+  video(id: ID!): Video
+  videos(first: Int, after: String, format: VideoFormat, authorId: ID): VideoConnection!
+  story(id: ID!): Story
+  stories(first: Int, after: String, authorId: ID): StoryConnection!
+  
+  # Feed
+  feed(first: Int, after: String): Feed!
+  trending(timeframe: String!, contentType: ContentType): TrendingContent!
+  
+  # Search
+  search(query: String!, type: SearchType, first: Int, after: String): SearchResults!
+  
+  # Conversations
+  conversation(id: ID!): Conversation
+  
+  # Notifications
+  notification(id: ID!): Notification
+  
+  # Analytics (user must own the content)
+  analytics(entityId: ID!, entityType: AnalyticsEntityType!, period: String!): Analytics
+}
+
+type UserConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type TrendingContent {
+  posts: [Post!]!
+  videos: [Video!]!
+  hashtags: [TrendingHashtag!]!
+}
+
+type TrendingHashtag {
+  tag: String!
+  count: Int!
+  trend: String!
+  category: String
+}
+
+type SearchResults {
+  users: [User!]!
+  posts: [Post!]!
+  videos: [Video!]!
+  hashtags: [String!]!
+}
+
+enum SearchType {
+  ALL
+  USERS
+  POSTS
+  VIDEOS
+  HASHTAGS
+}
+
+enum AnalyticsEntityType {
+  POST
+  VIDEO
+  USER
+}
+
+# ===== ROOT MUTATION TYPE =====
+
+type Mutation {
+  # Authentication
+  login(email: String!, password: String!): AuthPayload!
+  register(input: RegisterInput!): AuthPayload!
+  refreshToken(refreshToken: String!): AuthPayload!
+  logout: Boolean!
+  
+  # Profile management
+  updateProfile(input: UpdateProfileInput!): User!
+  switchProfileMode(mode: ProfileMode!): User!
+  
+  # Content creation
+  createPost(input: CreatePostInput!): Post!
+  updatePost(id: ID!, input: UpdatePostInput!): Post!
+  deletePost(id: ID!): Boolean!
+  
+  createVideo(input: CreateVideoInput!): Video!
+  updateVideo(id: ID!, input: UpdateVideoInput!): Video!
+  deleteVideo(id: ID!): Boolean!
+  
+  createStory(input: CreateStoryInput!): Story!
+  deleteStory(id: ID!): Boolean!
+  
+  # Interactions
+  reactToPost(postId: ID!, type: ReactionType!): Reaction!
+  unreactToPost(postId: ID!): Boolean!
+  
+  reactToVideo(videoId: ID!, type: ReactionType!): Reaction!
+  unreactToVideo(videoId: ID!): Boolean!
+  
+  addComment(input: AddCommentInput!): Comment!
+  updateComment(id: ID!, content: String!): Comment!
+  deleteComment(id: ID!): Boolean!
+  
+  # Relationships
+  sendFriendRequest(userId: ID!): Relationship!
+  acceptFriendRequest(relationshipId: ID!): Relationship!
+  declineFriendRequest(relationshipId: ID!): Boolean!
+  unfriend(userId: ID!): Boolean!
+  
+  followUser(userId: ID!): Relationship!
+  unfollowUser(userId: ID!): Boolean!
+  
+  connectWithUser(userId: ID!, message: String): Relationship!
+  acceptConnection(relationshipId: ID!): Relationship!
+  declineConnection(relationshipId: ID!): Boolean!
+  
+  blockUser(userId: ID!): Boolean!
+  unblockUser(userId: ID!): Boolean!
+  
+  # Messaging
+  createConversation(input: CreateConversationInput!): Conversation!
+  sendMessage(input: SendMessageInput!): Message!
+  editMessage(id: ID!, content: String!): Message!
+  deleteMessage(id: ID!): Boolean!
+  
+  reactToMessage(messageId: ID!, emoji: String!): Boolean!
+  unreactToMessage(messageId: ID!, emoji: String!): Boolean!
+  
+  markConversationAsRead(conversationId: ID!): Boolean!
+  
+  # Media upload
+  uploadMedia(file: Upload!, input: MediaUploadInput!): MediaFile!
+  updateMediaFile(id: ID!, input: UpdateMediaInput!): MediaFile!
+  deleteMediaFile(id: ID!): Boolean!
+  
+  # Notifications
+  markNotificationAsRead(id: ID!): Notification!
+  markAllNotificationsAsRead: Boolean!
+}
+
+# ===== INPUT TYPES =====
+
+input RegisterInput {
+  email: String!
+  username: String!
+  password: String!
+  displayName: String!
+  birthDate: DateTime
+  acceptTerms: Boolean!
+}
+
+input UpdateProfileInput {
+  displayName: String
+  bio: String
+  location: String
+  website: String
+  personalProfile: PersonalProfileInput
+  professionalProfile: ProfessionalProfileInput
+  creatorProfile: CreatorProfileInput
+}
+
+input PersonalProfileInput {
+  interests: [String!]
+  relationshipStatus: String
+  hometown: String
+  currentCity: String
+}
+
+input ProfessionalProfileInput {
+  currentPosition: String
+  company: String
+  industry: String
+  openToWork: Boolean
+}
+
+input CreatorProfileInput {
+  contentCategories: [String!]
+  monetizationEnabled: Boolean
+}
+
+input CreatePostInput {
+  contentType: ContentType!
+  title: String
+  content: String!
+  mediaIds: [ID!]
+  visibility: Visibility!
+  tags: [String!]
+  location: LocationInput
+  scheduledAt: DateTime
+}
+
+input UpdatePostInput {
+  title: String
+  content: String
+  visibility: Visibility
+  tags: [String!]
+  location: LocationInput
+}
+
+input CreateVideoInput {
+  mediaId: ID!
+  title: String!
+  description: String
+  format: VideoFormat!
+  tags: [String!]
+  visibility: Visibility!
+  thumbnailMediaId: ID
+  scheduledAt: DateTime
+}
+
+input UpdateVideoInput {
+  title: String
+  description: String
+  tags: [String!]
+  visibility: Visibility
+}
+
+input CreateStoryInput {
+  mediaId: ID
+  text: String
+  backgroundColor: String
+  visibility: Visibility!
+  expirationHours: Int
+}
+
+input LocationInput {
+  name: String!
+  latitude: Float
+  longitude: Float
+  city: String
+  country: String
+}
+
+input AddCommentInput {
+  postId: ID
+  videoId: ID
+  content: String!
+  parentCommentId: ID
+}
+
+input CreateConversationInput {
+  type: ConversationType!
+  participantIds: [ID!]!
+  title: String
+  description: String
+  isEncrypted: Boolean
+}
+
+input SendMessageInput {
+  conversationId: ID!
+  type: MessageType!
+  content: String!
+  attachmentIds: [ID!]
+  replyToMessageId: ID
+}
+
+input MediaUploadInput {
+  title: String
+  description: String
+  tags: [String!]
+  visibility: Visibility!
+}
+
+input UpdateMediaInput {
+  title: String
+  description: String
+  tags: [String!]
+  visibility: Visibility
+}
+
+# ===== SUBSCRIPTION TYPE =====
+
+type Subscription {
+  # Real-time updates
+  messageAdded(conversationId: ID!): Message!
+  messageUpdated(conversationId: ID!): Message!
+  messageDeleted(conversationId: ID!): ID!
+  
+  conversationUpdated(conversationId: ID!): Conversation!
+  
+  notificationReceived(userId: ID!): Notification!
+  
+  userStatusChanged(userId: ID!): UserStatus!
+  
+  postReactionAdded(postId: ID!): Reaction!
+  videoReactionAdded(videoId: ID!): Reaction!
+  
+  commentAdded(postId: ID): Comment!
+  commentAdded(videoId: ID): Comment!
+  
+  # Live streaming
+  liveStreamStarted(channelId: ID!): LiveStream!
+  liveStreamEnded(channelId: ID!): LiveStream!
+  liveStreamViewersUpdated(channelId: ID!): LiveStreamViewers!
+}
+
+type UserStatus {
+  userId: ID!
+  isOnline: Boolean!
+  lastSeen: DateTime
+  activity: String
+}
+
+type LiveStream {
+  id: ID!
+  channel: LiveStreamChannel!
+  title: String!
+  isLive: Boolean!
+  viewersCount: Int!
+  startedAt: DateTime
+}
+
+type LiveStreamChannel {
+  id: ID!
+  owner: User!
+  title: String!
+  description: String
+  isActive: Boolean!
+}
+
+type LiveStreamViewers {
+  count: Int!
+  peak: Int!
+}
+
+# ===== RESPONSE TYPES =====
+
+type AuthPayload {
+  token: String!
+  refreshToken: String!
+  user: User!
+  expiresIn: Int!
+}

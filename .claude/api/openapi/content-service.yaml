@@ -1,0 +1,1354 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Content Service API
+  description: |
+    Manages all types of content across the OmniSocial platform including:
+    - Text posts and articles (Facebook/LinkedIn style)
+    - Short-form videos (TikTok style)
+    - Long-form videos (YouTube style)
+    - Images and photo galleries
+    - Live streams and real-time content
+    - Stories and ephemeral content
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/content/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/content/v1
+    description: Staging
+
+paths:
+  /posts:
+    get:
+      summary: Get posts
+      description: Retrieve posts with filtering and pagination
+      operationId: getPosts
+      tags:
+        - Posts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: authorId
+          in: query
+          description: Filter by author user ID
+          schema:
+            type: string
+            format: uuid
+        - name: contentType
+          in: query
+          description: Filter by content type
+          schema:
+            $ref: '#/components/schemas/ContentType'
+        - name: visibility
+          in: query
+          description: Filter by visibility level
+          schema:
+            $ref: '#/components/schemas/Visibility'
+        - name: tags
+          in: query
+          description: Filter by tags (comma-separated)
+          schema:
+            type: string
+        - name: since
+          in: query
+          description: Get posts created after this timestamp
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Posts retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostsResponse'
+
+    post:
+      summary: Create new post
+      description: Create a new content post
+      operationId: createPost
+      tags:
+        - Posts
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Post created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /posts/{postId}:
+    get:
+      summary: Get post by ID
+      description: Retrieve a specific post by its ID
+      operationId: getPostById
+      tags:
+        - Posts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Post retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update post
+      description: Update an existing post (author only)
+      operationId: updatePost
+      tags:
+        - Posts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePostRequest'
+      responses:
+        '200':
+          description: Post updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '403':
+          description: Not authorized to update this post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Delete post
+      description: Delete a post (author or admin only)
+      operationId: deletePost
+      tags:
+        - Posts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Post deleted successfully
+        '403':
+          description: Not authorized to delete this post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /posts/{postId}/reactions:
+    get:
+      summary: Get post reactions
+      description: Retrieve reactions for a specific post
+      operationId: getPostReactions
+      tags:
+        - Reactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: query
+          description: Filter by reaction type
+          schema:
+            $ref: '#/components/schemas/ReactionType'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Reactions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReactionsResponse'
+
+    post:
+      summary: Add reaction to post
+      description: React to a post with like, love, laugh, etc.
+      operationId: addReaction
+      tags:
+        - Reactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddReactionRequest'
+      responses:
+        '201':
+          description: Reaction added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reaction'
+
+    delete:
+      summary: Remove reaction from post
+      description: Remove user's reaction from a post
+      operationId: removeReaction
+      tags:
+        - Reactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Reaction removed successfully
+        '404':
+          description: Reaction not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /posts/{postId}/comments:
+    get:
+      summary: Get post comments
+      description: Retrieve comments for a specific post
+      operationId: getPostComments
+      tags:
+        - Comments
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sortBy
+          in: query
+          description: Sort comments by date or popularity
+          schema:
+            type: string
+            enum: [newest, oldest, popular]
+            default: newest
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Comments retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentsResponse'
+
+    post:
+      summary: Add comment to post
+      description: Add a new comment to a post
+      operationId: addComment
+      tags:
+        - Comments
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCommentRequest'
+      responses:
+        '201':
+          description: Comment added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+
+  /comments/{commentId}:
+    put:
+      summary: Update comment
+      description: Update an existing comment (author only)
+      operationId: updateComment
+      tags:
+        - Comments
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCommentRequest'
+      responses:
+        '200':
+          description: Comment updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+
+    delete:
+      summary: Delete comment
+      description: Delete a comment (author or admin only)
+      operationId: deleteComment
+      tags:
+        - Comments
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Comment deleted successfully
+
+  /videos:
+    get:
+      summary: Get videos
+      description: Retrieve videos with filtering and pagination
+      operationId: getVideos
+      tags:
+        - Videos
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: authorId
+          in: query
+          description: Filter by author user ID
+          schema:
+            type: string
+            format: uuid
+        - name: format
+          in: query
+          description: Filter by video format
+          schema:
+            $ref: '#/components/schemas/VideoFormat'
+        - name: duration
+          in: query
+          description: Filter by video duration range
+          schema:
+            type: string
+            enum: [short, medium, long]
+        - name: tags
+          in: query
+          description: Filter by tags (comma-separated)
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Videos retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideosResponse'
+
+    post:
+      summary: Create video post
+      description: Create a new video post with metadata
+      operationId: createVideo
+      tags:
+        - Videos
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVideoRequest'
+      responses:
+        '201':
+          description: Video created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Video'
+
+  /videos/{videoId}:
+    get:
+      summary: Get video by ID
+      description: Retrieve a specific video by its ID
+      operationId: getVideoById
+      tags:
+        - Videos
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: videoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Video retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Video'
+
+  /videos/{videoId}/views:
+    post:
+      summary: Record video view
+      description: Record a view event for video analytics
+      operationId: recordVideoView
+      tags:
+        - Videos
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: videoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VideoViewRequest'
+      responses:
+        '201':
+          description: View recorded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VideoView'
+
+  /stories:
+    get:
+      summary: Get stories
+      description: Retrieve active stories from followed users
+      operationId: getStories
+      tags:
+        - Stories
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: authorId
+          in: query
+          description: Filter by specific author
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Stories retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoriesResponse'
+
+    post:
+      summary: Create story
+      description: Create a new ephemeral story
+      operationId: createStory
+      tags:
+        - Stories
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStoryRequest'
+      responses:
+        '201':
+          description: Story created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Story'
+
+  /stories/{storyId}/views:
+    post:
+      summary: Record story view
+      description: Record that a user viewed a story
+      operationId: recordStoryView
+      tags:
+        - Stories
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: storyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Story view recorded successfully
+
+  /trending:
+    get:
+      summary: Get trending content
+      description: Retrieve trending posts, videos, and hashtags
+      operationId: getTrendingContent
+      tags:
+        - Discovery
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: contentType
+          in: query
+          description: Filter by content type
+          schema:
+            $ref: '#/components/schemas/ContentType'
+        - name: timeframe
+          in: query
+          description: Trending timeframe
+          schema:
+            type: string
+            enum: [hour, day, week, month]
+            default: day
+        - name: category
+          in: query
+          description: Filter by content category
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Trending content retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendingResponse'
+
+  /hashtags:
+    get:
+      summary: Search hashtags
+      description: Search for hashtags and get their usage statistics
+      operationId: searchHashtags
+      tags:
+        - Hashtags
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          description: Hashtag search query
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Hashtags retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HashtagsResponse'
+
+  /hashtags/{hashtag}/posts:
+    get:
+      summary: Get posts by hashtag
+      description: Retrieve posts that use a specific hashtag
+      operationId: getPostsByHashtag
+      tags:
+        - Hashtags
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: hashtag
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          description: Sort posts by date or popularity
+          schema:
+            type: string
+            enum: [newest, popular, trending]
+            default: newest
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Posts retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostsResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ContentType:
+      type: string
+      enum: [text, image, video, article, story, live_stream, poll, event]
+      description: Type of content
+
+    VideoFormat:
+      type: string
+      enum: [short_form, long_form, live]
+      description: Format of video content
+
+    Visibility:
+      type: string
+      enum: [public, friends, connections, private]
+      description: Content visibility level
+
+    ReactionType:
+      type: string
+      enum: [like, love, laugh, wow, sad, angry, celebrate, insightful]
+      description: Type of reaction
+
+    Post:
+      type: object
+      properties:
+        postId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        contentType:
+          $ref: '#/components/schemas/ContentType'
+        title:
+          type: string
+          maxLength: 300
+        content:
+          type: string
+          maxLength: 10000
+        mediaAttachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAttachment'
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        tags:
+          type: array
+          items:
+            type: string
+        location:
+          $ref: '#/components/schemas/Location'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        scheduledAt:
+          type: string
+          format: date-time
+        engagement:
+          $ref: '#/components/schemas/PostEngagement'
+        metadata:
+          type: object
+          description: Additional post-specific data
+
+    UserSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+        avatar:
+          type: string
+          format: uri
+        isVerified:
+          type: boolean
+
+    MediaAttachment:
+      type: object
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [image, video, audio, document]
+        url:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+        altText:
+          type: string
+        metadata:
+          type: object
+          properties:
+            width:
+              type: integer
+            height:
+              type: integer
+            duration:
+              type: number
+            size:
+              type: integer
+            format:
+              type: string
+
+    Location:
+      type: object
+      properties:
+        name:
+          type: string
+        latitude:
+          type: number
+          format: float
+        longitude:
+          type: number
+          format: float
+        city:
+          type: string
+        country:
+          type: string
+
+    PostEngagement:
+      type: object
+      properties:
+        reactionsCount:
+          type: integer
+        commentsCount:
+          type: integer
+        sharesCount:
+          type: integer
+        viewsCount:
+          type: integer
+        reactionsSummary:
+          type: object
+          additionalProperties:
+            type: integer
+
+    CreatePostRequest:
+      type: object
+      required:
+        - contentType
+        - content
+      properties:
+        contentType:
+          $ref: '#/components/schemas/ContentType'
+        title:
+          type: string
+          maxLength: 300
+        content:
+          type: string
+          maxLength: 10000
+        mediaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          default: public
+        tags:
+          type: array
+          items:
+            type: string
+        location:
+          $ref: '#/components/schemas/Location'
+        scheduledAt:
+          type: string
+          format: date-time
+
+    UpdatePostRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 300
+        content:
+          type: string
+          maxLength: 10000
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        tags:
+          type: array
+          items:
+            type: string
+        location:
+          $ref: '#/components/schemas/Location'
+
+    PostsResponse:
+      type: object
+      properties:
+        posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    Reaction:
+      type: object
+      properties:
+        reactionId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        postId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ReactionType'
+        createdAt:
+          type: string
+          format: date-time
+
+    AddReactionRequest:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          $ref: '#/components/schemas/ReactionType'
+
+    ReactionsResponse:
+      type: object
+      properties:
+        reactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reaction'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    Comment:
+      type: object
+      properties:
+        commentId:
+          type: string
+          format: uuid
+        postId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        content:
+          type: string
+          maxLength: 2000
+        parentCommentId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        engagement:
+          type: object
+          properties:
+            likesCount:
+              type: integer
+            repliesCount:
+              type: integer
+
+    AddCommentRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          maxLength: 2000
+        parentCommentId:
+          type: string
+          format: uuid
+
+    UpdateCommentRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          maxLength: 2000
+
+    CommentsResponse:
+      type: object
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    Video:
+      type: object
+      properties:
+        videoId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        title:
+          type: string
+        description:
+          type: string
+        format:
+          $ref: '#/components/schemas/VideoFormat'
+        duration:
+          type: integer
+          description: Duration in seconds
+        thumbnailUrl:
+          type: string
+          format: uri
+        videoUrl:
+          type: string
+          format: uri
+        playbackUrls:
+          type: object
+          description: URLs for different quality levels
+          additionalProperties:
+            type: string
+            format: uri
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        isProcessing:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+        engagement:
+          $ref: '#/components/schemas/VideoEngagement'
+        metadata:
+          type: object
+          properties:
+            resolution:
+              type: string
+            bitrate:
+              type: integer
+            codec:
+              type: string
+            fileSize:
+              type: integer
+
+    VideoEngagement:
+      type: object
+      properties:
+        viewsCount:
+          type: integer
+        likesCount:
+          type: integer
+        commentsCount:
+          type: integer
+        sharesCount:
+          type: integer
+        averageWatchTime:
+          type: number
+          format: float
+        completionRate:
+          type: number
+          format: float
+
+    CreateVideoRequest:
+      type: object
+      required:
+        - mediaId
+        - title
+        - format
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+          description: ID of uploaded video file
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 5000
+        format:
+          $ref: '#/components/schemas/VideoFormat'
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          default: public
+        thumbnailMediaId:
+          type: string
+          format: uuid
+        scheduledAt:
+          type: string
+          format: date-time
+
+    VideosResponse:
+      type: object
+      properties:
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Video'
+        totalCount:
+          type: integer
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+
+    VideoView:
+      type: object
+      properties:
+        viewId:
+          type: string
+          format: uuid
+        videoId:
+          type: string
+          format: uuid
+        viewerId:
+          type: string
+          format: uuid
+        watchTime:
+          type: integer
+          description: Watch time in seconds
+        completed:
+          type: boolean
+        timestamp:
+          type: string
+          format: date-time
+
+    VideoViewRequest:
+      type: object
+      required:
+        - watchTime
+      properties:
+        watchTime:
+          type: integer
+          description: Watch time in seconds
+        completed:
+          type: boolean
+          default: false
+
+    Story:
+      type: object
+      properties:
+        storyId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        mediaAttachment:
+          $ref: '#/components/schemas/MediaAttachment'
+        text:
+          type: string
+          maxLength: 500
+        backgroundColor:
+          type: string
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        viewsCount:
+          type: integer
+        isActive:
+          type: boolean
+
+    CreateStoryRequest:
+      type: object
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          maxLength: 500
+        backgroundColor:
+          type: string
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          default: public
+        expirationHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          default: 24
+
+    StoriesResponse:
+      type: object
+      properties:
+        stories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Story'
+        totalCount:
+          type: integer
+
+    TrendingResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/Post'
+              - $ref: '#/components/schemas/Video'
+        hashtags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendingHashtag'
+        timeframe:
+          type: string
+
+    TrendingHashtag:
+      type: object
+      properties:
+        tag:
+          type: string
+        count:
+          type: integer
+        trend:
+          type: string
+          enum: [rising, stable, declining]
+        category:
+          type: string
+
+    HashtagsResponse:
+      type: object
+      properties:
+        hashtags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Hashtag'
+        totalCount:
+          type: integer
+
+    Hashtag:
+      type: object
+      properties:
+        tag:
+          type: string
+        count:
+          type: integer
+        category:
+          type: string
+        description:
+          type: string
+        isFollowing:
+          type: boolean
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string

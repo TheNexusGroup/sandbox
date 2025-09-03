@@ -1,0 +1,1303 @@
+openapi: 3.0.3
+info:
+  title: OmniSocial Analytics Service API
+  description: |
+    Provides comprehensive analytics and insights for the OmniSocial platform including:
+    - User engagement metrics and behavior analysis
+    - Content performance analytics
+    - Creator insights and monetization metrics
+    - Platform-wide statistics and trends
+    - Business intelligence and reporting
+    - Real-time analytics and dashboard data
+  version: 1.0.0
+  contact:
+    name: OmniSocial API Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.omnisocial.com/analytics/v1
+    description: Production
+  - url: https://staging-api.omnisocial.com/analytics/v1
+    description: Staging
+
+paths:
+  /overview:
+    get:
+      summary: Get analytics overview
+      description: Retrieve high-level analytics overview for the authenticated user
+      operationId: getAnalyticsOverview
+      tags:
+        - Overview
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          description: Time period for analytics
+          schema:
+            type: string
+            enum: [day, week, month, quarter, year, custom]
+            default: month
+        - name: start_date
+          in: query
+          description: Start date for custom period (ISO 8601)
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: End date for custom period (ISO 8601)
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Analytics overview retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsOverview'
+
+  /content/{contentId}:
+    get:
+      summary: Get content analytics
+      description: Retrieve detailed analytics for a specific piece of content
+      operationId: getContentAnalytics
+      tags:
+        - Content Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: contentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, quarter, year]
+            default: month
+        - name: metrics
+          in: query
+          description: Specific metrics to include (comma-separated)
+          schema:
+            type: string
+            example: "views,engagement,demographics"
+      responses:
+        '200':
+          description: Content analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentAnalytics'
+        '403':
+          description: Not authorized to view analytics for this content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /content/performance:
+    get:
+      summary: Get content performance metrics
+      description: Retrieve performance metrics for user's content
+      operationId: getContentPerformance
+      tags:
+        - Content Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: content_type
+          in: query
+          description: Filter by content type
+          schema:
+            type: string
+            enum: [posts, videos, stories, all]
+            default: all
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, quarter, year]
+            default: month
+        - name: sort_by
+          in: query
+          description: Sort results by metric
+          schema:
+            type: string
+            enum: [views, engagement, likes, comments, shares]
+            default: views
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Content performance retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPerformanceResponse'
+
+  /audience:
+    get:
+      summary: Get audience analytics
+      description: Retrieve audience demographics and behavior analytics
+      operationId: getAudienceAnalytics
+      tags:
+        - Audience Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, quarter, year]
+            default: month
+        - name: segment
+          in: query
+          description: Audience segment to analyze
+          schema:
+            type: string
+            enum: [followers, viewers, engaged, all]
+            default: all
+      responses:
+        '200':
+          description: Audience analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudienceAnalytics'
+
+  /engagement:
+    get:
+      summary: Get engagement analytics
+      description: Retrieve detailed engagement metrics and patterns
+      operationId: getEngagementAnalytics
+      tags:
+        - Engagement Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, quarter, year]
+            default: month
+        - name: engagement_type
+          in: query
+          description: Type of engagement to analyze
+          schema:
+            type: string
+            enum: [likes, comments, shares, saves, clicks, all]
+            default: all
+      responses:
+        '200':
+          description: Engagement analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngagementAnalytics'
+
+  /revenue:
+    get:
+      summary: Get revenue analytics
+      description: Retrieve monetization and revenue analytics for creators
+      operationId: getRevenueAnalytics
+      tags:
+        - Revenue Analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, quarter, year]
+            default: month
+        - name: revenue_source
+          in: query
+          description: Filter by revenue source
+          schema:
+            type: string
+            enum: [ads, subscriptions, donations, merchandise, all]
+            default: all
+      responses:
+        '200':
+          description: Revenue analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueAnalytics'
+
+  /trends:
+    get:
+      summary: Get trend analytics
+      description: Retrieve trending content and hashtag analytics
+      operationId: getTrendAnalytics
+      tags:
+        - Trends
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: trend_type
+          in: query
+          description: Type of trend to analyze
+          schema:
+            type: string
+            enum: [hashtags, topics, content, users]
+            default: hashtags
+        - name: timeframe
+          in: query
+          description: Trending timeframe
+          schema:
+            type: string
+            enum: [hour, day, week, month]
+            default: day
+        - name: category
+          in: query
+          description: Content category filter
+          schema:
+            type: string
+        - name: location
+          in: query
+          description: Geographic filter
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Trend analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendAnalytics'
+
+  /reports:
+    get:
+      summary: Get available reports
+      description: Retrieve list of available analytics reports
+      operationId: getAvailableReports
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          description: Filter by report category
+          schema:
+            type: string
+            enum: [performance, audience, revenue, compliance]
+      responses:
+        '200':
+          description: Available reports retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportsResponse'
+
+    post:
+      summary: Generate custom report
+      description: Generate a custom analytics report
+      operationId: generateCustomReport
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomReportRequest'
+      responses:
+        '202':
+          description: Report generation initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportGenerationResponse'
+
+  /reports/{reportId}:
+    get:
+      summary: Get report status
+      description: Get the status and download link for a generated report
+      operationId: getReportStatus
+      tags:
+        - Reports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Report status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportStatus'
+
+  /realtime/dashboard:
+    get:
+      summary: Get real-time dashboard data
+      description: Retrieve real-time analytics for dashboard display
+      operationId: getRealTimeDashboard
+      tags:
+        - Real-time
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: widgets
+          in: query
+          description: Specific widgets to include (comma-separated)
+          schema:
+            type: string
+            example: "live_views,engagement,revenue"
+      responses:
+        '200':
+          description: Real-time dashboard data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealTimeDashboard'
+
+  /events:
+    post:
+      summary: Track analytics event
+      description: Record an analytics event (internal service API)
+      operationId: trackEvent
+      tags:
+        - Event Tracking
+      security:
+        - ServiceAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsEvent'
+      responses:
+        '202':
+          description: Event recorded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+
+  /events/batch:
+    post:
+      summary: Track multiple analytics events
+      description: Record multiple analytics events in batch (internal service API)
+      operationId: trackEventsBatch
+      tags:
+        - Event Tracking
+      security:
+        - ServiceAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchEventsRequest'
+      responses:
+        '202':
+          description: Events recorded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchEventResponse'
+
+  /retention:
+    get:
+      summary: Get user retention analytics
+      description: Retrieve user retention and churn analytics
+      operationId: getRetentionAnalytics
+      tags:
+        - Retention
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cohort_type
+          in: query
+          description: Type of cohort analysis
+          schema:
+            type: string
+            enum: [daily, weekly, monthly]
+            default: monthly
+        - name: start_date
+          in: query
+          description: Start date for cohort analysis
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Retention analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionAnalytics'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ServiceAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Service-to-service authentication
+
+  schemas:
+    AnalyticsOverview:
+      type: object
+      properties:
+        period:
+          type: string
+        summary:
+          type: object
+          properties:
+            totalViews:
+              type: integer
+            totalEngagement:
+              type: integer
+            totalFollowers:
+              type: integer
+            engagementRate:
+              type: number
+              format: float
+            reachRate:
+              type: number
+              format: float
+        growth:
+          type: object
+          properties:
+            viewsGrowth:
+              type: number
+              format: float
+            engagementGrowth:
+              type: number
+              format: float
+            followersGrowth:
+              type: number
+              format: float
+        topContent:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentSummary'
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelinePoint'
+        updatedAt:
+          type: string
+          format: date-time
+
+    ContentAnalytics:
+      type: object
+      properties:
+        contentId:
+          type: string
+          format: uuid
+        contentType:
+          type: string
+          enum: [post, video, story]
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        period:
+          type: string
+        metrics:
+          type: object
+          properties:
+            views:
+              type: integer
+            uniqueViews:
+              type: integer
+            likes:
+              type: integer
+            comments:
+              type: integer
+            shares:
+              type: integer
+            saves:
+              type: integer
+            clicks:
+              type: integer
+            impressions:
+              type: integer
+            reach:
+              type: integer
+            engagementRate:
+              type: number
+              format: float
+            clickThroughRate:
+              type: number
+              format: float
+            completionRate:
+              type: number
+              format: float
+        demographics:
+          $ref: '#/components/schemas/Demographics'
+        geography:
+          type: object
+          additionalProperties:
+            type: integer
+        devices:
+          type: object
+          properties:
+            desktop:
+              type: integer
+            mobile:
+              type: integer
+            tablet:
+              type: integer
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelinePoint'
+        referrers:
+          type: object
+          additionalProperties:
+            type: integer
+
+    ContentSummary:
+      type: object
+      properties:
+        contentId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        contentType:
+          type: string
+        views:
+          type: integer
+        engagement:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    TimelinePoint:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        views:
+          type: integer
+        engagement:
+          type: integer
+        reach:
+          type: integer
+        impressions:
+          type: integer
+
+    Demographics:
+      type: object
+      properties:
+        age:
+          type: object
+          properties:
+            "13-17":
+              type: integer
+            "18-24":
+              type: integer
+            "25-34":
+              type: integer
+            "35-44":
+              type: integer
+            "45-54":
+              type: integer
+            "55-64":
+              type: integer
+            "65+":
+              type: integer
+        gender:
+          type: object
+          properties:
+            male:
+              type: integer
+            female:
+              type: integer
+            other:
+              type: integer
+            undisclosed:
+              type: integer
+        interests:
+          type: object
+          additionalProperties:
+            type: integer
+
+    ContentPerformanceResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentPerformance'
+        totalCount:
+          type: integer
+        period:
+          type: string
+        summary:
+          type: object
+          properties:
+            totalViews:
+              type: integer
+            totalEngagement:
+              type: integer
+            averageEngagementRate:
+              type: number
+              format: float
+
+    ContentPerformance:
+      type: object
+      properties:
+        contentId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        contentType:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        metrics:
+          type: object
+          properties:
+            views:
+              type: integer
+            likes:
+              type: integer
+            comments:
+              type: integer
+            shares:
+              type: integer
+            engagementRate:
+              type: number
+              format: float
+        performance:
+          type: object
+          properties:
+            rank:
+              type: integer
+            percentile:
+              type: number
+              format: float
+            trend:
+              type: string
+              enum: [up, down, stable]
+
+    AudienceAnalytics:
+      type: object
+      properties:
+        period:
+          type: string
+        totalAudience:
+          type: integer
+        demographics:
+          $ref: '#/components/schemas/Demographics'
+        geography:
+          type: object
+          additionalProperties:
+            type: integer
+        languages:
+          type: object
+          additionalProperties:
+            type: integer
+        behavior:
+          type: object
+          properties:
+            averageSessionDuration:
+              type: number
+              format: float
+            avgPostsPerSession:
+              type: number
+              format: float
+            activeHours:
+              type: object
+              additionalProperties:
+                type: integer
+            activeDays:
+              type: object
+              additionalProperties:
+                type: integer
+        growth:
+          type: object
+          properties:
+            newFollowers:
+              type: integer
+            unfollows:
+              type: integer
+            netGrowth:
+              type: integer
+            growthRate:
+              type: number
+              format: float
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              size:
+                type: integer
+              percentage:
+                type: number
+                format: float
+              engagement:
+                type: number
+                format: float
+
+    EngagementAnalytics:
+      type: object
+      properties:
+        period:
+          type: string
+        overall:
+          type: object
+          properties:
+            totalEngagements:
+              type: integer
+            engagementRate:
+              type: number
+              format: float
+            averageEngagementsPerPost:
+              type: number
+              format: float
+        byType:
+          type: object
+          properties:
+            likes:
+              type: integer
+            comments:
+              type: integer
+            shares:
+              type: integer
+            saves:
+              type: integer
+            clicks:
+              type: integer
+        patterns:
+          type: object
+          properties:
+            peakHours:
+              type: array
+              items:
+                type: integer
+            peakDays:
+              type: array
+              items:
+                type: string
+            responseTime:
+              type: number
+              format: float
+              description: Average time to first engagement
+        quality:
+          type: object
+          properties:
+            genuineEngagement:
+              type: number
+              format: float
+            spamRate:
+              type: number
+              format: float
+            toxicityScore:
+              type: number
+              format: float
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              engagements:
+                type: integer
+              rate:
+                type: number
+                format: float
+
+    RevenueAnalytics:
+      type: object
+      properties:
+        period:
+          type: string
+        summary:
+          type: object
+          properties:
+            totalRevenue:
+              type: number
+              format: decimal
+            currency:
+              type: string
+            growth:
+              type: number
+              format: float
+            averageRevenuePerUser:
+              type: number
+              format: decimal
+        bySource:
+          type: object
+          properties:
+            advertisements:
+              type: number
+              format: decimal
+            subscriptions:
+              type: number
+              format: decimal
+            donations:
+              type: number
+              format: decimal
+            merchandise:
+              type: number
+              format: decimal
+            sponsorships:
+              type: number
+              format: decimal
+        subscriptions:
+          type: object
+          properties:
+            totalSubscribers:
+              type: integer
+            newSubscribers:
+              type: integer
+            churnedSubscribers:
+              type: integer
+            monthlyRecurringRevenue:
+              type: number
+              format: decimal
+            churnRate:
+              type: number
+              format: float
+        payouts:
+          type: object
+          properties:
+            totalPayouts:
+              type: number
+              format: decimal
+            pendingPayouts:
+              type: number
+              format: decimal
+            nextPayoutDate:
+              type: string
+              format: date
+        timeline:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              revenue:
+                type: number
+                format: decimal
+              subscribers:
+                type: integer
+
+    TrendAnalytics:
+      type: object
+      properties:
+        timeframe:
+          type: string
+        hashtags:
+          type: array
+          items:
+            type: object
+            properties:
+              hashtag:
+                type: string
+              mentions:
+                type: integer
+              growth:
+                type: number
+                format: float
+              category:
+                type: string
+        topics:
+          type: array
+          items:
+            type: object
+            properties:
+              topic:
+                type: string
+              posts:
+                type: integer
+              engagement:
+                type: integer
+              trend:
+                type: string
+                enum: [rising, stable, declining]
+        content:
+          type: array
+          items:
+            type: object
+            properties:
+              contentId:
+                type: string
+                format: uuid
+              title:
+                type: string
+              views:
+                type: integer
+              velocity:
+                type: number
+                format: float
+        users:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+                format: uuid
+              username:
+                type: string
+              followersGrowth:
+                type: integer
+              engagementGrowth:
+                type: number
+                format: float
+
+    ReportsResponse:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportDefinition'
+        categories:
+          type: array
+          items:
+            type: string
+
+    ReportDefinition:
+      type: object
+      properties:
+        reportId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        parameters:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+              required:
+                type: boolean
+              default:
+                type: string
+
+    CustomReportRequest:
+      type: object
+      required:
+        - name
+        - metrics
+        - dimensions
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        metrics:
+          type: array
+          items:
+            type: string
+        dimensions:
+          type: array
+          items:
+            type: string
+        filters:
+          type: object
+        period:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        format:
+          type: string
+          enum: [json, csv, pdf]
+          default: json
+        schedule:
+          type: object
+          properties:
+            frequency:
+              type: string
+              enum: [once, daily, weekly, monthly]
+            email:
+              type: boolean
+
+    ReportGenerationResponse:
+      type: object
+      properties:
+        reportId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued, processing, completed, failed]
+        estimatedCompletion:
+          type: string
+          format: date-time
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    ReportStatus:
+      type: object
+      properties:
+        reportId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [queued, processing, completed, failed]
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        downloadUrl:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+
+    RealTimeDashboard:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        liveMetrics:
+          type: object
+          properties:
+            activeUsers:
+              type: integer
+            currentViews:
+              type: integer
+            liveEngagement:
+              type: integer
+            revenueToday:
+              type: number
+              format: decimal
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [spike, drop, milestone, issue]
+              message:
+                type: string
+              severity:
+                type: string
+                enum: [info, warning, critical]
+              timestamp:
+                type: string
+                format: date-time
+        widgets:
+          type: object
+          additionalProperties:
+            type: object
+
+    AnalyticsEvent:
+      type: object
+      required:
+        - eventType
+        - userId
+        - timestamp
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          enum: [view, like, comment, share, follow, click, purchase, signup]
+        userId:
+          type: string
+          format: uuid
+        contentId:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        properties:
+          type: object
+        context:
+          type: object
+          properties:
+            userAgent:
+              type: string
+            ipAddress:
+              type: string
+            referrer:
+              type: string
+            location:
+              type: object
+
+    EventResponse:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [recorded, queued, failed]
+        timestamp:
+          type: string
+          format: date-time
+
+    BatchEventsRequest:
+      type: object
+      required:
+        - events
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsEvent'
+          maxItems: 1000
+
+    BatchEventResponse:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        processed:
+          type: integer
+        failed:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              eventId:
+                type: string
+                format: uuid
+              error:
+                type: string
+
+    RetentionAnalytics:
+      type: object
+      properties:
+        cohortType:
+          type: string
+        cohorts:
+          type: array
+          items:
+            type: object
+            properties:
+              cohortDate:
+                type: string
+                format: date
+              size:
+                type: integer
+              retention:
+                type: array
+                items:
+                  type: number
+                  format: float
+                  description: Retention rate for each period
+        overall:
+          type: object
+          properties:
+            dayOneRetention:
+              type: number
+              format: float
+            daySevenRetention:
+              type: number
+              format: float
+            dayThirtyRetention:
+              type: number
+              format: float
+        churn:
+          type: object
+          properties:
+            churnRate:
+              type: number
+              format: float
+            churnReasons:
+              type: object
+              additionalProperties:
+                type: integer
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string
